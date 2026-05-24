@@ -1,419 +1,451 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
+import { store, applyTheme, type Sport } from "../store";
 
-// ─── QUESTION BANK ──────────────────────────────────────────────────────────
+// ─── TYPES ───────────────────────────────────────────────────────────────────
+
+type Difficulty = "easy" | "medium" | "hard";
+type QuestionType = "soft" | "standard" | "trap";
 
 interface Question {
   q: string;
+  context: string;
   cat: string;
-  sport: string;
+  sport: Sport | "all";
+  difficulty: Difficulty;
+  type: QuestionType;
   proRewrite: string;
   lowRiskHeadline: string;
   highRiskHeadline: string;
 }
 
+// ─── QUESTION BANK ───────────────────────────────────────────────────────────
+
 const QUESTIONS: Question[] = [
-  // ── REFEREE / OFFICIATING ──
+  // ── ALL SPORTS / GENERAL ──
   {
-    q: "The referees made several controversial calls against your team today. How do you feel about the officiating?",
-    cat: "Officiating", sport: "All Sports",
-    proRewrite: "Look, both teams play under the same rules and the same officials. We can't control the officiating — what we can control is our execution, and we didn't execute well enough to win today regardless of any calls. We'll move on and focus on what's in our hands.",
-    lowRiskHeadline: "Athlete stays composed after controversial officiating: 'We focus on what we can control'",
-    highRiskHeadline: "OUTRAGE: Star player slams refs in explosive post-game meltdown — league set to review",
+    q: "How do you respond to critics who say you're not performing at the level expected of you this season?",
+    context: "You've had three consecutive below-average performances and sports analysts have been openly questioning your form on national TV.",
+    cat: "Poor Form", sport: "all", difficulty: "medium", type: "standard",
+    proRewrite: "I appreciate the question and I take that criticism seriously. I hold myself to a very high standard and right now I'm not meeting it. I'm working harder than ever with my coaches to fix what needs fixing, and I'll let my performances do the responding.",
+    lowRiskHeadline: "Athlete handles form slump with class: 'Working harder than ever to fix it'",
+    highRiskHeadline: "MELTDOWN: Struggling star snaps at critics in disastrous press conference",
   },
   {
-    q: "You were clearly fouled in the final seconds and no call was made. What do you think happened?",
-    cat: "Officiating", sport: "Basketball",
-    proRewrite: "Obviously in the moment it felt like contact, but I can't sit here and put this loss on the officials. We had plenty of opportunities in that game before the final seconds. I trust the process — the league reviews these situations and that's their job, not mine.",
-    lowRiskHeadline: "Player handles controversial no-call with grace: 'Plenty of chances before the final seconds'",
-    highRiskHeadline: "MELTDOWN: NBA star goes off on officials after no-call — 'Robbery' trending on social media",
-  },
-  // ── TRANSFER / TRADE RUMORS ──
-  {
-    q: "Reports say you've requested a trade and want out of this city. What's your response?",
-    cat: "Trade Rumors", sport: "All Sports",
-    proRewrite: "I'm not going to get into speculation. My job right now is to come to work every day, give everything I have to this team, and trust that everything else takes care of itself. I'll leave the front-office conversations to the appropriate people.",
-    lowRiskHeadline: "Star player dismisses trade rumors: 'I'll let the front office handle that'",
-    highRiskHeadline: "BOMBSHELL: Superstar confirms desire to leave in shocking press conference admission",
+    q: "You had a public falling-out with your agent this week. Does it affect your focus?",
+    context: "Screenshots of a heated text exchange between you and your agent leaked to the media this morning.",
+    cat: "Off-Field Drama", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "My professional relationships are private and I'll keep them that way. I'm a professional and whatever is happening off the pitch stays off the pitch. My focus when I walk through those doors is 100% on competing.",
+    lowRiskHeadline: "Star keeps cool on agent row: 'Whatever's off the pitch stays off the pitch'",
+    highRiskHeadline: "AGENT WAR CONFIRMED: Star's revealing comments expose full extent of bitter split",
   },
   {
-    q: "Multiple clubs are reportedly interested in signing you. Does that affect your focus on the current season?",
-    cat: "Transfer Rumors", sport: "Soccer",
-    proRewrite: "My complete focus is on this club, this dressing room, and what we're trying to achieve this season. I'm a professional — I handle what's in front of me and nothing else. Speculation is part of football, but my mind is here.",
-    lowRiskHeadline: "In-demand star stays locked in: 'My complete focus is on this club'",
-    highRiskHeadline: "EXIT CONFIRMED? Star winger's cryptic press conference fuels transfer frenzy",
-  },
-  // ── TEAMMATE CHEMISTRY ──
-  {
-    q: "There are reports of tension in the locker room and problems between certain players. What's the team dynamic really like?",
-    cat: "Team Chemistry", sport: "All Sports",
-    proRewrite: "Every team has tough conversations — that's what competition does, it creates friction that can either break you or make you stronger. What I can tell you is that every single person in that locker room wants to win, and that shared goal is what holds us together.",
-    lowRiskHeadline: "Captain addresses locker room rumors: 'Friction is what makes great teams'",
-    highRiskHeadline: "CIVIL WAR: Player's shocking comments confirm locker room is completely fractured",
+    q: "The officiating crew tonight made several calls that went against your team. What's your reaction?",
+    context: "Your team lost by two points. Three calls in the final four minutes were overturned on review but the damage was already done.",
+    cat: "Officiating", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "Both teams play under the same rules and the same officials. I'm not going to sit here and blame the result on calls — we had every opportunity to win this game regardless. We'll focus on what's in our control.",
+    lowRiskHeadline: "Composed athlete deflects officiating question: 'Every opportunity to win regardless'",
+    highRiskHeadline: "OFFICIAL BLAST: Star erupts at referees in post-game rant — league to review",
   },
   {
-    q: "Your co-star player missed a crucial shot/play at the end of the game. How do you feel about that?",
-    cat: "Team Chemistry", sport: "Basketball",
-    proRewrite: "He's one of the best in this league and I'd take him in that situation every single time. We win and lose as a team — I'm not about to single out one moment from one player. We'll all look at the film together and figure out what we could've done better collectively.",
-    lowRiskHeadline: "Teammate defends star after clutch miss: 'I'd take him in that spot every time'",
-    highRiskHeadline: "THROWING UNDER THE BUS: Player's subtle dig at teammate sparks locker room firestorm",
-  },
-  // ── EMOTIONAL LOSSES ──
-  {
-    q: "That was a heartbreaking loss in the championship. How do you process a defeat like this?",
-    cat: "Championship Loss", sport: "All Sports",
-    proRewrite: "It hurts. It genuinely hurts and I'm not going to pretend otherwise. But pain like this is fuel — it's what gets you back in the gym at 5am, what keeps you pushing. I'll take this feeling and use it. We'll be back, and we'll be better.",
-    lowRiskHeadline: "Champion runner-up shows class in heartbreaking loss: 'Pain is fuel — we'll be back'",
-    highRiskHeadline: "BREAKDOWN: Devastated athlete makes stunning accusations after championship loss",
+    q: "You've been benched for the last three games. Can you accept the coach's decision?",
+    context: "You were the team's starting player for two straight seasons. This is the first time you've been dropped and the decision came without warning.",
+    cat: "Benching", sport: "all", difficulty: "medium", type: "standard",
+    proRewrite: "My job is to be ready every single day — whether that's starting or coming off the bench. The coach makes the calls and I'll always support whatever decision gives this team the best chance to win. I trust that process completely.",
+    lowRiskHeadline: "Dropped star handles benching with professionalism: 'I'll be ready whenever called'",
+    highRiskHeadline: "PLAYER REVOLT: Benched superstar's barely-controlled rage threatens team's season",
   },
   {
-    q: "You fell short in the playoffs again this year. When does it become unacceptable?",
-    cat: "Playoff Failure", sport: "All Sports",
-    proRewrite: "I hold myself to an incredibly high standard — I'm my own harshest critic. Nobody is more frustrated than the people inside this building. We'll spend this offseason doing a full honest evaluation and come back with a purpose. The goal doesn't change.",
-    lowRiskHeadline: "Veteran star vows change after playoff exit: 'Nobody is more frustrated than us'",
-    highRiskHeadline: "CRISIS MODE: Player's bitter playoff comments suggest major changes incoming",
-  },
-  // ── CHAMPIONSHIP WINS ──
-  {
-    q: "You just won the championship. What does this mean to you?",
-    cat: "Championship Win", sport: "All Sports",
-    proRewrite: "This belongs to everyone in that locker room, everyone in the front office, and every single fan who believed in us. I've been chasing this my entire life and to get here with this group of people... I don't have adequate words. We worked so hard for this.",
-    lowRiskHeadline: "Champion stays humble after title: 'This belongs to every person who believed in us'",
-    highRiskHeadline: "ARROGANT CHAMP: Star's celebratory rant rubs everyone the wrong way",
+    q: "There are reports your contract demands are so high the team can't afford you. Is money more important than winning?",
+    context: "Contract talks have been ongoing for seven months and no deal is close. Multiple reports say you're asking for a record-breaking salary.",
+    cat: "Contract", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "I'll leave the specifics of negotiations to my representatives and the front office. What I can tell you is that winning is the only reason I show up every day. When the time is right, we'll get something done. I have faith in that.",
+    lowRiskHeadline: "Player shuts down contract questions professionally: 'Winning is why I show up'",
+    highRiskHeadline: "GREED EXPOSED: Star's contract answer confirms money is the only thing that matters",
   },
   {
-    q: "Critics said you'd never win a championship. What do you want to say to them now?",
-    cat: "Championship Win", sport: "All Sports",
-    proRewrite: "Honestly, I don't have much to say to critics right now — all my energy is going towards gratitude. I want to thank my teammates, my coaching staff, my family. Anyone who doubted me along the way was just giving me extra motivation. I'm grateful for all of it.",
-    lowRiskHeadline: "Champion responds to doubters with grace: 'Gratitude is all I have right now'",
-    highRiskHeadline: "GLOATING CHAMP: Star's petty victory speech immediately goes viral for all the wrong reasons",
-  },
-  // ── SUSPENSION / CONTROVERSY ──
-  {
-    q: "You've just returned from a league suspension. What's your message to the fans?",
-    cat: "Suspension", sport: "All Sports",
-    proRewrite: "I made a mistake, I took responsibility for it, and I served my suspension. Now my focus is entirely on earning back the trust of my teammates, my coaches, and the fans. Actions speak louder than words and I intend to let mine speak from here.",
-    lowRiskHeadline: "Player returns from suspension with humble message: 'I'll let my actions speak'",
-    highRiskHeadline: "UNREPENTANT: Returning player shocks press conference with defiant suspension response",
+    q: "You just won the championship. What do you want to say to everyone who doubted you?",
+    context: "You were written off completely two years ago. Critics said your best years were behind you. Tonight you delivered the winning performance.",
+    cat: "Championship Win", sport: "all", difficulty: "easy", type: "soft",
+    proRewrite: "Honestly, I'm just grateful. Grateful for my teammates, my coaches, my family — the people who believed in me when it was hard to. I don't have anything to say to doubters. All my energy goes to the people who stood with me.",
+    lowRiskHeadline: "Champion responds to doubters with grace: 'All my energy goes to who stood with me'",
+    highRiskHeadline: "ARROGANT CHAMPION: Rubbing it in — star's gloating victory speech triggers massive backlash",
   },
   {
-    q: "You were caught in a social media controversy this week. What happened?",
-    cat: "Social Media Drama", sport: "All Sports",
-    proRewrite: "I made a poor decision and I own that. I've already spoken to the people I needed to speak to, and I've learned from it. Going forward I'm keeping my focus on the game and the team. I'd rather people talk about what I do on the field.",
-    lowRiskHeadline: "Player takes accountability for social media incident: 'I learned from it'",
-    highRiskHeadline: "DAMAGE CONTROL FAILS: Player's non-apology makes social media situation dramatically worse",
-  },
-  // ── COACH CRITICISM ──
-  {
-    q: "You've been benched for three straight games. Do you agree with the coach's decision?",
-    cat: "Benching", sport: "All Sports",
-    proRewrite: "My job is to be ready when my number is called — that's it. Coach makes decisions that he believes give this team the best chance to win, and I respect that process. My energy goes into preparing every day and supporting my teammates when they're out there.",
-    lowRiskHeadline: "Benched star handles it professionally: 'My job is to be ready when called'",
-    highRiskHeadline: "MUTINY: Benched superstar's explosive comments put coach's job on the line",
+    q: "Reports say you've been requesting a trade. Is that true?",
+    context: "The trade deadline is 48 hours away. Two rival clubs have already made calls to your front office according to multiple sources.",
+    cat: "Trade Rumors", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "I'm not going to get into speculation. My focus is on giving everything I have to this team today and every day. Contract and transfer conversations happen through the right channels and I'll leave it there.",
+    lowRiskHeadline: "Star dismisses trade rumors: 'Focus is on giving everything to this team'",
+    highRiskHeadline: "TRADE BOMBSHELL: Player's press conference answer makes exit look inevitable",
   },
   {
-    q: "Your coach made a tactical decision in the final quarter that many believe cost you the game. Do you agree?",
-    cat: "Coach Criticism", sport: "All Sports",
-    proRewrite: "Coaching decisions are made in real time with incomplete information — that's the hardest job in sports. I trust our coaching staff completely. If there are things to evaluate from tonight, we'll do that internally as a team. That's where those conversations belong.",
-    lowRiskHeadline: "Player defends coaching staff after tactical controversy: 'Hardest job in sports'",
-    highRiskHeadline: "PLAYER REVOLT: Superstar throws coach under the bus in stunning post-game interview",
-  },
-  // ── FAN BACKLASH ──
-  {
-    q: "Fans booed you heavily throughout today's game. How do you respond to that?",
-    cat: "Fan Backlash", sport: "All Sports",
-    proRewrite: "Fans are passionate and they want to win — that's what makes sports incredible. When things aren't going well, they let you know. I'd rather have that energy than silence. It motivates me to be better, and I owe it to them and myself to respond with my performance.",
-    lowRiskHeadline: "Booed athlete turns fan pressure into fuel: 'They make me want to be better'",
-    highRiskHeadline: "WAR WITH THE FANS: Player's shocking response to boos alienates entire fanbase",
+    q: "There are locker room reports of tension between you and a key teammate. Care to address that?",
+    context: "A video circulated on social media that appears to show you and your teammate arguing in the tunnel after last week's loss.",
+    cat: "Team Chemistry", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "Competitive people are emotional. Any conversations that happen between teammates stay in-house — that's how winning environments work. I'd go to battle with every single person in that locker room. Our focus is winning together.",
+    lowRiskHeadline: "Player downplays teammate tension: 'I'd go to battle with every person in that room'",
+    highRiskHeadline: "CIVIL WAR: Star's response confirms deep fractures in already fragile locker room",
   },
   {
-    q: "Supporters have started a campaign calling for you to be dropped from the team. Does that hurt?",
-    cat: "Fan Backlash", sport: "Soccer",
-    proRewrite: "I understand the frustration — when a player isn't performing, supporters make their feelings known. That's their right. My job is to work harder, earn the shirt every day, and let my performances answer the criticism. That's the only conversation I want to have.",
-    lowRiskHeadline: "Under-fire player responds with dignity to fan campaign: 'Performances will do the talking'",
-    highRiskHeadline: "SHOCKING: Player publicly attacks supporters calling for his removal — fans furious",
-  },
-  // ── CONTRACT DISPUTES ──
-  {
-    q: "Contract talks have apparently broken down. Are you thinking about this during games?",
-    cat: "Contract Dispute", sport: "All Sports",
-    proRewrite: "I have representation who handles those conversations and I trust them completely. Once I cross that white line, it's pure competition — I don't bring any of that with me. Right now the only thing that matters is helping this team perform and win.",
-    lowRiskHeadline: "Player keeps focus amid contract standoff: 'Pure competition once I cross that line'",
-    highRiskHeadline: "HOLDOUT COMING? Star's revealing contract comments send team into crisis mode",
+    q: "You just returned from a league suspension. What's your message?",
+    context: "You served a five-game ban for conduct unbecoming. This is your first interview since the suspension ended.",
+    cat: "Suspension Return", sport: "all", difficulty: "medium", type: "standard",
+    proRewrite: "I made a mistake, I accepted the consequences, and I've used that time to reflect seriously. My focus now is entirely on earning back the trust of my teammates, my coaches, and the fans — through my actions every single day.",
+    lowRiskHeadline: "Player returns from ban with genuine humility: 'Earning trust back through actions'",
+    highRiskHeadline: "UNREPENTANT: Returning player's defiant response to suspension raises fresh concerns",
   },
   {
-    q: "Do you feel like you deserve more money than the team is offering?",
-    cat: "Contract Dispute", sport: "All Sports",
-    proRewrite: "I'll leave the specifics of negotiations to my representatives and the club. What I'll say is that I'm committed to performing at the highest level regardless of where those conversations stand. When the time is right, something will get done. I have faith in this process.",
-    lowRiskHeadline: "Star stays professional amid contract speculation: 'Faith in this process'",
-    highRiskHeadline: "GREED ACCUSATIONS EXPLODE: Player's contract demands leak and fans are furious",
+    q: "A veteran on your team publicly questioned your work ethic. How do you respond?",
+    context: "In an interview yesterday, a respected locker-room leader suggested that some younger players — clearly referring to you — are not putting in the extra work required at this level.",
+    cat: "Team Conflict", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "I have enormous respect for that player and I'll take that as motivation, not an attack. Veterans hold you to a standard. I'll respond on the training ground — that's the only place it matters.",
+    lowRiskHeadline: "Young star responds to work ethic dig maturely: 'I'll respond on the training ground'",
+    highRiskHeadline: "LOCKER ROOM EXPLOSION: Star fires back at veteran in stunning public confrontation",
   },
-  // ── INJURY ──
+
+  // ── SOCCER ──
   {
-    q: "This is your third injury this season. Is your body holding up and when can fans expect you back?",
-    cat: "Injury", sport: "All Sports",
-    proRewrite: "Injuries are part of sport and I'm taking the proper time to get this right. My medical team has been incredible and I'm following their guidance every step of the way. I want to come back at full capacity — not before — because I owe this team and these fans my absolute best.",
-    lowRiskHeadline: "Injured star gives measured update: 'I owe this team my absolute best when I return'",
-    highRiskHeadline: "FIT ROW: Player drops bombshell about injury mismanagement — club hit with bombshell claim",
-  },
-  {
-    q: "Were you playing through an injury that the team knew about? Some say you weren't fit to compete.",
-    cat: "Injury", sport: "All Sports",
-    proRewrite: "My medical team, coaching staff, and I make those decisions together with everyone's best interests in mind. That process is confidential and I respect it. What I can tell you is that every time I take the field I'm giving everything I have — that never changes.",
-    lowRiskHeadline: "Injury row handled with professionalism: 'We make those decisions together'",
-    highRiskHeadline: "EXPLOSIVE CLAIM: Player hints he was forced to play injured against medical advice",
-  },
-  // ── PERFORMANCE / SLUMPS ──
-  {
-    q: "You've gone ten games without scoring. What's going wrong?",
-    cat: "Poor Form", sport: "Soccer",
-    proRewrite: "Dry spells are part of the game — every striker goes through them. The worst thing I could do is change who I am or panic. I'm working on the training ground every day, staying in good positions, and I know the goals will come when I stay patient and keep doing the right things.",
-    lowRiskHeadline: "Striker stays calm during goal drought: 'Goals will come if I stay patient'",
-    highRiskHeadline: "CRISIS: Struggling forward's bitter press conference reveals serious mental collapse",
+    q: "You scored the own goal that eliminated your country from the World Cup. Can you speak about that?",
+    context: "86th minute, 1-1 score, knockout round. Your miscommunication with the keeper put the ball in your own net. The whole country watched.",
+    cat: "Own Goal", sport: "soccer", difficulty: "medium", type: "standard",
+    proRewrite: "It's the hardest thing I've ever experienced in football. I take full responsibility — there's no other way to see it. I'll carry this, I'll process it, and I'll work every single day to come back and give this shirt the moment it deserves.",
+    lowRiskHeadline: "Own goal hero shows remarkable dignity: 'I'll carry this and come back stronger'",
+    highRiskHeadline: "BLAME GAME: World Cup villain refuses accountability in tone-deaf post-match interview",
   },
   {
-    q: "Stats show you're having the worst shooting season of your career. How do you explain that?",
-    cat: "Poor Form", sport: "Basketball",
-    proRewrite: "Numbers tell part of the story. I'm focused on being a complete player — defense, playmaking, leadership — while I work on my shot. Every player has statistical valleys. I've been in this league long enough to trust my process and know what's coming when I stay committed.",
-    lowRiskHeadline: "Veteran guard takes analytical view of shooting slump: 'Numbers tell part of the story'",
-    highRiskHeadline: "EXCUSE FACTORY: Struggling star's long list of reasons why stats don't matter goes viral",
-  },
-  // ── ARROGANCE / SUCCESS ──
-  {
-    q: "After this performance, do you consider yourself the best player in the world?",
-    cat: "Greatness", sport: "All Sports",
-    proRewrite: "Labels like that don't really interest me. What I'm focused on is being the best teammate, giving my best performance every night, and helping this team win. If I do those things consistently, people can call me whatever they want. I just want to keep improving.",
-    lowRiskHeadline: "Star deflects 'best player' question with team-first answer",
-    highRiskHeadline: "EGO OVERLOAD: Superstar's 'best in the world' declaration triggers massive backlash",
+    q: "The referee gave you a controversial red card in the dying minutes. Was it fair?",
+    context: "You were sent off in the 88th minute for a challenge that replays show was clean. Your team held on for a draw but you'll miss the next three matches.",
+    cat: "Red Card", sport: "soccer", difficulty: "hard", type: "trap",
+    proRewrite: "Emotions are high in the moment and I accept the decision was made. My job now is to support my teammates from the stands and make sure I'm ready to contribute the moment I'm eligible again. I won't let this distract anyone.",
+    lowRiskHeadline: "Red-carded star accepts punishment: 'Support the team, be ready when eligible'",
+    highRiskHeadline: "RED MIST CONTINUES: Sent-off star's ref attack sparks emergency league disciplinary review",
   },
   {
-    q: "Some players on this team wouldn't have championship rings without you. Do you agree?",
-    cat: "Greatness", sport: "Basketball",
-    proRewrite: "Winning a championship takes everyone. Not just the starters — the 12th man, the training staff, the coaches who sacrifice their families for this. I've been surrounded by great people everywhere I've gone and that's why I've had success. Nobody does it alone.",
-    lowRiskHeadline: "Champion credits entire team: 'Nobody does it alone'",
-    highRiskHeadline: "LOCKER ROOM DISASTER: Superstar implies teammates only won because of him",
-  },
-  // ── INTERNATIONAL / NATIONAL TEAM ──
-  {
-    q: "You opted out of international duty again to rest. Don't you feel an obligation to your country?",
-    cat: "International Duty", sport: "Soccer",
-    proRewrite: "That decision was made in close communication with both my club and the national federation — it wasn't taken lightly. My body needs to be managed over a long season and everyone agreed this was the right call. My pride in representing my country has never wavered.",
-    lowRiskHeadline: "Star explains international absence: 'Decision made in close communication with federation'",
-    highRiskHeadline: "UNPATRIOTIC: Star's refusal to play for national team sparks calls to ban him permanently",
-  },
-  // ── RETIREMENT ──
-  {
-    q: "After today's performance, do you think about retirement?",
-    cat: "Retirement", sport: "All Sports",
-    proRewrite: "Retirement is something every athlete thinks about — but not today. I still feel the competitiveness, the desire, the belief that I can perform at a high level. When the day comes that those feelings change, I'll know. Right now, all I'm thinking about is next week.",
-    lowRiskHeadline: "Veteran athlete shuts down retirement talk: 'Still feel the fire'",
-    highRiskHeadline: "RETIREMENT INCOMING? Aging star's ominous comments send panic through fanbase",
-  },
-  // ── DRUG / DOPING ──
-  {
-    q: "Your name has appeared in reports about performance-enhancing drugs. How do you respond?",
-    cat: "Doping Allegations", sport: "All Sports",
-    proRewrite: "Those allegations are false and I will defend my integrity completely. I have always competed clean — every test I have ever taken proves that. I will work through the proper legal channels to clear my name and I'm confident the truth will be evident.",
-    lowRiskHeadline: "Player denies doping allegations: 'Will defend my integrity through proper channels'",
-    highRiskHeadline: "DOPING SCANDAL: Athlete's furious denial raises more questions than answers",
-  },
-  // ── MENTAL HEALTH ──
-  {
-    q: "You took a mental health break earlier this season. Can you talk about that decision?",
-    cat: "Mental Health", sport: "All Sports",
-    proRewrite: "It was the most important decision I've made in my career. Mental health is health — full stop. I needed to take care of myself to be able to take care of my responsibilities to this team. I'm grateful for the support I received and I hope others see it's okay to ask for help.",
-    lowRiskHeadline: "Star athlete's openness about mental health break praised as 'brave and important'",
-    highRiskHeadline: "CONCERNS RAISED: Athlete's mental health comments spark speculation about future",
-  },
-  // ── DRAFT / ROOKIE ──
-  {
-    q: "You were a first overall pick and are under enormous pressure. How do you handle that expectation?",
-    cat: "Rookie Pressure", sport: "NBA",
-    proRewrite: "The expectation that comes with this opportunity is something I've prepared for my whole life. I embrace it — I wouldn't want it any other way. My focus is on being a great teammate, learning from the veterans in this locker room, and taking it one day at a time.",
-    lowRiskHeadline: "No. 1 pick handles pressure with maturity: 'Prepared for this my whole life'",
-    highRiskHeadline: "ALREADY CRACKING? No. 1 pick's alarming comments suggest pressure is getting to him",
-  },
-  // ── RACIAL / SOCIAL ISSUES ──
-  {
-    q: "You've been vocal about social justice causes. Do you think athletes should be political?",
-    cat: "Social Issues", sport: "All Sports",
-    proRewrite: "I believe athletes have a platform and a responsibility to use it for what we believe in. At the same time, I respect that everyone has to find their own comfort level with that. For me, speaking up on issues I care about is part of who I am as a person — not just a player.",
-    lowRiskHeadline: "Athlete defends right to speak on social issues: 'Part of who I am as a person'",
-    highRiskHeadline: "CONTROVERSY EXPLODES: Athlete's political comments spark immediate advertiser concerns",
-  },
-  // ── GAMBLING ──
-  {
-    q: "Your name has been linked to a sports gambling investigation. What can you tell us?",
-    cat: "Gambling Investigation", sport: "All Sports",
-    proRewrite: "I'm fully cooperating with the league's investigation and I have complete confidence that the process will be thorough and fair. I'm not going to comment on specifics while that process is ongoing, but I'm committed to transparency and to protecting the integrity of this game.",
-    lowRiskHeadline: "Player cooperates with gambling probe: 'Committed to transparency and protecting the game'",
-    highRiskHeadline: "COVER-UP SUSPECTED: Player's evasive gambling response makes investigators very suspicious",
-  },
-  // ── EXTRA SPORTS SCENARIOS ──
-  {
-    q: "You had a visible argument with a teammate on the bench during the game. What was that about?",
-    cat: "Sideline Drama", sport: "All Sports",
-    proRewrite: "Competitive people are emotional and we both care deeply about winning. Whatever happened on that bench stayed on that bench — that's how it should be. Our relationship is strong and I'd go to battle with that guy any day of the week.",
-    lowRiskHeadline: "Player downplays bench argument: 'Competitive people are emotional — relationship is strong'",
-    highRiskHeadline: "BENCH WAR: Leaked details of sideline argument reveal deep fractures in team",
+    q: "Supporters have been chanting for your manager to be sacked. Do you share that frustration?",
+    context: "The club has lost seven of the last ten matches. Fan protests have started outside the stadium. Multiple players have been linked with transfers.",
+    cat: "Manager Under Pressure", sport: "soccer", difficulty: "hard", type: "trap",
+    proRewrite: "The gaffer has my full support and the full support of the dressing room. Results haven't been what we want but our belief in the process hasn't wavered. We're focused on turning this around on the pitch — that's all we can do.",
+    lowRiskHeadline: "Star backs under-fire manager: 'Full support of the dressing room'",
+    highRiskHeadline: "PLAYER CONFIRMS MANAGER'S FATE: Telling response all but seals coach's exit",
   },
   {
-    q: "The crowd threw objects onto the field after the referee's decision. How do you feel about fan behavior?",
-    cat: "Fan Behavior", sport: "Soccer",
-    proRewrite: "That behavior is never acceptable — it puts people's safety at risk and it embarrasses the club that I know our fans love. I'd urge everyone to channel that passion into support, because when this stadium is loud and united, it's one of our greatest advantages.",
-    lowRiskHeadline: "Star condemns pitch invasion: 'That behavior puts safety at risk — channel passion into support'",
-    highRiskHeadline: "HYPOCRITE: Player's comments about fan violence backfire spectacularly after old footage resurfaces",
+    q: "Multiple top clubs are reportedly bidding for you this January. Is your head here or elsewhere?",
+    context: "Three major European clubs have all submitted formal bids in the last 48 hours. Your club has rejected all of them publicly.",
+    cat: "Transfer Window", sport: "soccer", difficulty: "hard", type: "trap",
+    proRewrite: "My head is completely here — in this dressing room, with these teammates, fighting for this club. My agent handles those conversations and I trust the club to manage whatever comes from that. I'm a professional and my focus doesn't waver.",
+    lowRiskHeadline: "Transfer-linked star stays focused: 'Head completely here — full trust in the club'",
+    highRiskHeadline: "EXIT CERTAIN: Player's carefully worded response all but confirms he's already gone",
   },
   {
-    q: "Your salary details were leaked to the media. Does it create problems in the locker room?",
-    cat: "Salary Leak", sport: "All Sports",
-    proRewrite: "Salary is between me, my representatives, and the organization — it shouldn't be in the public domain. What I can tell you is that our locker room isn't built on what people earn; it's built on shared sacrifice and winning together. That culture is strong.",
-    lowRiskHeadline: "Player handles salary leak professionally: 'Our locker room is built on shared sacrifice'",
-    highRiskHeadline: "PAY ROW ERUPTS: Player's thinly veiled salary complaint causes dressing room explosion",
+    q: "You missed a penalty in the shootout that ended your team's Champions League dream. What happened?",
+    context: "After 120 minutes tied at 1-1, the shootout went to sudden death. You were the fifth taker. The keeper guessed right and saved it clean.",
+    cat: "Penalty Miss", sport: "soccer", difficulty: "medium", type: "standard",
+    proRewrite: "I stepped up because I wanted the responsibility and I'll always do that. Today it didn't go in and that's entirely on me. The courage of every one of my teammates who stepped up before me — I owe it to them to come back stronger.",
+    lowRiskHeadline: "Penalty miss hero shows courage: 'Always step up — owe my teammates to come back'",
+    highRiskHeadline: "EXCUSES ALREADY: Penalty villain points finger in first interview after shootout horror",
   },
   {
-    q: "You missed a crucial penalty/free throw in overtime that cost the team the game. How are you feeling?",
-    cat: "Crucial Miss", sport: "All Sports",
-    proRewrite: "I want the ball in that moment — always. That's the competitor in me. Today I didn't deliver and that's on me entirely. The team played well enough to win and I let them down in that moment. I'll own it, I'll work on it, and I'll be ready next time.",
-    lowRiskHeadline: "Player takes full responsibility for crucial miss: 'I let them down — I'll be ready next time'",
-    highRiskHeadline: "BLAME GAME: Player's excuse-laden miss response inflames already furious fanbase",
+    q: "Your goal celebration where you pointed to your badge — was that a message to the fans who booed you last week?",
+    context: "Last week you were booed by your own fans after a poor performance. This week you scored the winner and pointed to the club badge emphatically.",
+    cat: "Celebration Drama", sport: "soccer", difficulty: "medium", type: "trap",
+    proRewrite: "I love this club, I love this badge, and every time I score I want to show that. Whatever happened last week is done. The fans' passion drives me — when they're behind us, this place is unstoppable. I hope today showed that.",
+    lowRiskHeadline: "Star badge-kisser quiets critics: 'Love this club — fans' passion drives me'",
+    highRiskHeadline: "PROVOCATEUR: Star's pointed celebration inflames tensions with already restless supporters",
   },
   {
-    q: "Your former team just won the championship — the team that traded you away. How does that feel?",
-    cat: "Former Team", sport: "All Sports",
-    proRewrite: "I have nothing but respect for those guys — I built relationships there I'll have for life. I'm genuinely happy for anyone I competed alongside. And honestly, watching them win motivates me. I want that feeling with this team and we're going to get there.",
-    lowRiskHeadline: "Traded-away player congratulates former team: 'Motivates me to get there with this group'",
-    highRiskHeadline: "BITTER EX: Player's sour grapes about former team's championship go completely viral",
+    q: "You refused to shake the opposing manager's hand after the match. What was that about?",
+    context: "The opposing manager had made comments in pre-match suggesting you were 'past your best.' Cameras caught you walking straight past his outstretched hand.",
+    cat: "Sportsmanship", sport: "soccer", difficulty: "hard", type: "trap",
+    proRewrite: "Post-match, emotions are raw and I regret that. The handshake is a tradition of this sport and I should have honoured it regardless of what was said in the build-up. I'll make a point to address that.",
+    lowRiskHeadline: "Player shows remorse over handshake incident: 'Should have honoured the tradition'",
+    highRiskHeadline: "DISGRACE: Star's refusal to shake hands triggers furious response from football authorities",
   },
   {
-    q: "There are reports your manager/coach is about to be fired. What does that mean for the squad?",
-    cat: "Manager Under Threat", sport: "Soccer",
-    proRewrite: "I don't comment on club decisions that aren't mine to make. What I will say is that the gaffer has my full support and the full support of the dressing room. We believe in what we're doing and we're focused on turning things around on the pitch.",
-    lowRiskHeadline: "Squad rallies around under-fire manager: 'He has our full support'",
-    highRiskHeadline: "PLAYER CONFIRMS MANAGER DOOMED: Star's carefully worded comments say it all",
+    q: "Your former club just won the league — the club that sold you. Any message for them?",
+    context: "The club that transferred you three years ago — saying you weren't good enough — just won the championship without you.",
+    cat: "Former Club", sport: "soccer", difficulty: "medium", type: "trap",
+    proRewrite: "Congratulations to them — genuinely. Football is a small world and I have nothing but good memories of my time there. If anything, watching them lift that trophy makes me more determined to get there with this club. We're working for that.",
+    lowRiskHeadline: "Sold star congratulates former club: 'Makes me more determined here'",
+    highRiskHeadline: "BITTER EX: Player's thinly veiled response to former club exposes long-running grudge",
+  },
+
+  // ── BASKETBALL ──
+  {
+    q: "You shot 3-for-19 from the field in an elimination game. How do you explain that?",
+    context: "Your team's season ended tonight. You finished with 9 points on 3-of-19 shooting, 4 turnovers, and a minus-22 in the fourth quarter.",
+    cat: "Elimination Game", sport: "basketball", difficulty: "medium", type: "standard",
+    proRewrite: "I let my team down tonight and I'm not going to sugarcoat it. When your team needs you most and you shoot like that — that's on me. I'll think about this all summer and come back a different player. That's my promise.",
+    lowRiskHeadline: "Star takes ownership of playoff disaster: 'I let my team down — back a different player'",
+    highRiskHeadline: "POINTING FINGERS: Playoff failure star's excuse-filled interview sparks outrage",
   },
   {
-    q: "You celebrated your goal by pointing at the manager — what was the message?",
-    cat: "Celebration Drama", sport: "Soccer",
-    proRewrite: "Celebrations in the moment are pure emotion. I'm just grateful I could contribute — this goal was for the team. If anyone read anything into it, I understand, but the only meaning behind it was joy for scoring and wanting this team to win.",
-    lowRiskHeadline: "Player explains celebration: 'Pure emotion — just grateful I could contribute'",
-    highRiskHeadline: "OPEN REVOLT: Player's goal celebration exposes complete breakdown with management",
+    q: "After that performance, do you still think you deserve a maximum contract extension?",
+    context: "You're a free agent at the end of the season and contract talks are stalled. Tonight's 9-point outing in an elimination game wasn't what anyone expected.",
+    cat: "Contract", sport: "basketball", difficulty: "hard", type: "trap",
+    proRewrite: "My agent and the front office handle those conversations and I trust that process completely. Tonight I didn't perform the way I know I can and that stings. Right now my only focus is processing this and coming back ready to prove what I'm capable of.",
+    lowRiskHeadline: "Playoff flop stays professional on contract talk: 'Those conversations aren't mine to have'",
+    highRiskHeadline: "PAY ME ANYWAY: Star's contract response after horror playoff game is jaw-dropping",
   },
   {
-    q: "Your stats from this year are the worst of your career. Is this the beginning of the end?",
-    cat: "Career Decline", sport: "All Sports",
-    proRewrite: "I've been at the top of this game for a long time and I know what it takes to get back there. I won't pretend the numbers are where I want them — they're not. But I've been in valleys before and I've always come out the other side. My body, my preparation, my belief — all still there.",
-    lowRiskHeadline: "Veteran responds to decline talk: 'Been in valleys before — always come out the other side'",
-    highRiskHeadline: "END OF AN ERA: Star's revealing comments confirm the decline is real and irreversible",
+    q: "Your teammate publicly said you should have taken less shots in the fourth quarter. Thoughts?",
+    context: "In a post-game interview, your All-Star teammate was asked about the final possession strategy. He suggested the ball should not have come to you.",
+    cat: "Teammate Conflict", sport: "basketball", difficulty: "hard", type: "trap",
+    proRewrite: "Every competitor has their view on game situations and that's healthy. Any real conversation we need to have about strategy will happen between us, in-house. Our relationship is strong and winning is what we both want. Everything else is noise.",
+    lowRiskHeadline: "Player handles teammate dig maturely: 'Conversation happens in-house — focus on winning'",
+    highRiskHeadline: "ALL-OUT WAR: Star's simmering response to teammate confirms locker room is imploding",
   },
   {
-    q: "A journalist published a critical article about your private life. How do you handle that?",
-    cat: "Media Privacy", sport: "All Sports",
-    proRewrite: "My private life is my private life. I'm here to talk about football and I'll keep those two worlds separate. I respect the media's role and I understand scrutiny comes with this platform, but I'll always protect what matters most — my family and my personal space.",
-    lowRiskHeadline: "Athlete draws respectful line on privacy: 'Here to talk about the game'",
-    highRiskHeadline: "FEUD IGNITES: Player's scathing attack on journalist sparks legal threat and media blackout",
+    q: "You were caught on a hot mic saying you want to be traded before the deadline. Can you clarify that?",
+    context: "A video from the bench area clearly picked up audio of you saying 'I need out of here' to an assistant coach during the third quarter.",
+    cat: "Trade Demand", sport: "basketball", difficulty: "hard", type: "trap",
+    proRewrite: "In the heat of competition, you say things in frustration that don't represent how you truly feel. I love competing for this franchise and I'm committed here. If there was anything caught on a mic, please take it for what it was — an emotional moment.",
+    lowRiskHeadline: "Hot-mic star explains himself: 'Emotional moment — committed to this franchise'",
+    highRiskHeadline: "TRADE CONFIRMED? Star doubles down on hot-mic comments — front office reportedly furious",
   },
   {
-    q: "You've won three consecutive player of the year awards. Has success changed you?",
-    cat: "Success", sport: "All Sports",
-    proRewrite: "I hope not — I genuinely hope not. The people around me keep me grounded. Awards are recognition but they're also pressure. The standard has been set and now I have to meet it every single day. That's actually harder than getting here, and I love that challenge.",
-    lowRiskHeadline: "Three-time award winner stays humble: 'The people around me keep me grounded'",
-    highRiskHeadline: "ARROGANCE ALERT: Award-winning star's self-congratulatory speech shocks everyone",
+    q: "Multiple analysts say your role should be reduced. Do you agree with that assessment?",
+    context: "Three respected basketball analysts — all former players — appeared on national TV yesterday saying your usage rate should be dropped significantly.",
+    cat: "Role Reduction", sport: "basketball", difficulty: "medium", type: "standard",
+    proRewrite: "Analysts are paid to analyse and I respect that. My job is to compete as hard as I can within whatever role the coach decides is best for this team. I've never put individual usage above winning and I never will.",
+    lowRiskHeadline: "Star responds to role reduction talk with maturity: 'Winning is all that matters'",
+    highRiskHeadline: "FURY: Analyst-blasting star's ego-driven response backfires spectacularly",
   },
   {
-    q: "Your former coach said publicly that you were difficult to manage. How do you respond?",
-    cat: "Coach Criticism", sport: "All Sports",
-    proRewrite: "That's his perspective and I'll respect it. In any working relationship there are moments of disagreement — that's natural. I learned from my time with him and I'm grateful for it. What I take from every coaching relationship is how to be better and I'll leave it at that.",
-    lowRiskHeadline: "Player handles ex-coach criticism with class: 'I learned from every coaching relationship'",
-    highRiskHeadline: "SCORCHED EARTH: Player's response to ex-coach destroys any chance of reconciliation",
+    q: "You scored 40 points tonight. Some say you should have been looking for your teammates more. What do you say?",
+    context: "You dropped 40 in a win but your teammates combined for 35. The offense ran entirely through you and some are questioning the team's balance.",
+    cat: "Ball Hog Accusations", sport: "basketball", difficulty: "medium", type: "trap",
+    proRewrite: "I'm never thinking about my number — I'm thinking about making the right play. Tonight the defense was giving me looks and my teammates were finding me in the right spots. If I'm hurting our team by being too aggressive with the ball, my coaches will tell me and I'll adjust.",
+    lowRiskHeadline: "40-point scorer deflects ball hog talk: 'Making the right play — coaches will tell me if off'",
+    highRiskHeadline: "BALL HOG CONFIRMED: Star's own words make the case against himself",
   },
   {
-    q: "Your new contract makes you the highest-paid player in league history. Do you feel pressure?",
-    cat: "New Contract", sport: "All Sports",
-    proRewrite: "The organization believed in me enough to make that commitment and that means everything. I'm going to honor it by working harder than ever — showing up every day, being a great teammate, and performing when it counts. The number on the contract is secondary to the responsibility.",
-    lowRiskHeadline: "Highest-paid star vows to honor deal: 'I'm going to honor it by working harder than ever'",
-    highRiskHeadline: "ENTITLEMENT ALREADY: New signing's attitude about record deal has fans deeply concerned",
+    q: "You publicly posted on social media criticizing the coach's play-calling. Do you regret that?",
+    context: "Last night you posted a reaction emoji to a tweet criticizing the final play call. You deleted it 20 minutes later but screenshots spread everywhere.",
+    cat: "Social Media", sport: "basketball", difficulty: "hard", type: "trap",
+    proRewrite: "That was a mistake and I own it. Social media and heat-of-the-moment don't mix and I should know better. Any issue I have with how we play will always be handled in-house, directly. I have full respect for this coaching staff.",
+    lowRiskHeadline: "Player takes full accountability for social media slip: 'Should know better — in-house from here'",
+    highRiskHeadline: "TOTAL MELTDOWN: Player doubles down on coach criticism — emergency team meeting called",
   },
   {
-    q: "Thousands of your followers harassed a journalist after you re-shared their critical article. Do you take responsibility?",
-    cat: "Social Media Drama", sport: "All Sports",
-    proRewrite: "I am troubled by any harassment carried out in my name — that's not something I'd ever encourage or condone. The criticism was of my professional performance, and while I disagreed with it, the appropriate response is respectful dialogue, not abuse. I will be more careful going forward.",
-    lowRiskHeadline: "Player condemns fan harassment: 'Troubled by any abuse carried out in my name'",
-    highRiskHeadline: "COMPLICIT: Athlete's weak response to harassment campaign sparks sponsor crisis",
+    q: "You were fined for showing up late to practice three times this month. What's going on?",
+    context: "The team confirmed the fine today. It's the third time this month and the second season in a row you've faced disciplinary action for punctuality.",
+    cat: "Discipline", sport: "basketball", difficulty: "medium", type: "standard",
+    proRewrite: "I take full responsibility. There are no acceptable excuses for that and I'd never try to offer one. I've spoken to the coaching staff, I've accepted the consequences, and I'll make sure my actions going forward are the only statement needed.",
+    lowRiskHeadline: "Star addresses lateness with full accountability: 'No excuses — actions going forward'",
+    highRiskHeadline: "TOXIC PLAYER: Late star's non-apology reveals troubling attitude problem — trade talks begin",
+  },
+
+  // ── FOOTBALL (NFL) ──
+  {
+    q: "You fumbled twice in the red zone. How do you process a game like that?",
+    context: "Both fumbles led to touchdowns for the opposition. Your team lost by seven. Both turnovers happened inside the five-yard line with the game in the balance.",
+    cat: "Turnover", sport: "football", difficulty: "medium", type: "standard",
+    proRewrite: "Those are game-changing mistakes and I know it. You don't have to remind me — I'll be watching those plays on repeat until I fix them. Protecting the football is a fundamental and I didn't do my job. My teammates deserved better.",
+    lowRiskHeadline: "Running back takes ownership after crucial fumbles: 'Teammates deserved better'",
+    highRiskHeadline: "EXCUSES SPILL OUT: Fumbling star's bizarre press conference raises more questions than answers",
   },
   {
-    q: "You had a heated argument with a referee during the game and were shown a red card. What happened?",
-    cat: "Red Card", sport: "Soccer",
-    proRewrite: "In the heat of competition emotions run high and I allowed mine to go too far. That's not the example I want to set and I hold myself to a higher standard. I'll accept the consequences, serve my suspension, and come back focused on contributing positively.",
-    lowRiskHeadline: "Red-carded star takes accountability: 'Allowed emotions to go too far — hold myself to higher standard'",
-    highRiskHeadline: "RED MIST: Sent-off star's ref rant continues in post-match interview — ban expected to double",
+    q: "You're coming back from a torn ACL. Are you really 100% and is this the right time?",
+    context: "You were cleared to play ten days ago after seven months of rehab. Questions about your readiness have dominated the week. Medical staff reportedly had concerns.",
+    cat: "Injury Return", sport: "football", difficulty: "medium", type: "trap",
+    proRewrite: "I've worked harder in these seven months than I've ever worked in my life. My medical team cleared me, my coaching staff cleared me — and I feel ready. I'll never do anything that puts this team's success at risk and that's a promise.",
+    lowRiskHeadline: "Returning star confident after ACL comeback: 'Seven months of hardest work — feel ready'",
+    highRiskHeadline: "BOMBSHELL: Returning player hints medical staff forced him back before he was ready",
   },
   {
-    q: "You've been dropped to the bench for the biggest game of the season. How are you coping?",
-    cat: "Benching", sport: "All Sports",
-    proRewrite: "It's never easy to hear you're not starting, but I trust the coaching decision completely. My job now is to prepare like I'm starting, support my teammates from the bench with everything I have, and be absolutely ready if my number gets called. That's professionalism.",
-    lowRiskHeadline: "Benched star shows true class: 'Prepare like I'm starting — support from the bench'",
-    highRiskHeadline: "SEETHING: Dropped star's barely concealed rage threatens to derail biggest game of the season",
+    q: "Your quarterback threw for 400 yards but you dropped three passes. Who's responsible for this loss?",
+    context: "Your QB stats were outstanding. However your two drops — including a potential touchdown — directly cost the team the game on the scoreboard.",
+    cat: "Drops", sport: "football", difficulty: "hard", type: "trap",
+    proRewrite: "We lose as a unit and we win as a unit. I missed some balls that I should have caught — that's on me and I own that completely. The QB played outstanding football. Our preparation this week will be about me doing my job when it counts.",
+    lowRiskHeadline: "Wide receiver takes ownership of drops: 'That's on me — QB played outstanding'",
+    highRiskHeadline: "FINGER POINTING: WR's subtle blame-shifting confirms team chemistry crisis",
   },
   {
-    q: "Your team lost despite you scoring twice. Do you feel let down by your teammates?",
-    cat: "Team Chemistry", sport: "Soccer",
-    proRewrite: "We lose as a team and we win as a team — that's non-negotiable for me. I contributed today but we came up short collectively, and that means all of us have to look at what we could've done differently. Individual stats are meaningless when the result isn't there.",
-    lowRiskHeadline: "Scorer stays team-first after frustrating defeat: 'We lose together, we win together'",
-    highRiskHeadline: "TEAM FRACTURE: Two-goal hero's sly dig at teammates confirms locker room is breaking apart",
+    q: "Your head coach said your off-field behavior has been a distraction. How do you respond?",
+    context: "Your coach addressed the media this morning making the first-ever public comment about your private life and its impact on your focus.",
+    cat: "Coach Criticism", sport: "football", difficulty: "hard", type: "trap",
+    proRewrite: "If my head coach is addressing something publicly it means it needed to be addressed. I respect that. I'll have a direct conversation with him, which is where that conversation should've started. My commitment to this team doesn't waver.",
+    lowRiskHeadline: "Player accepts coach's public call-out: 'Direct conversation is where it should be'",
+    highRiskHeadline: "OPEN REBELLION: Star's dismissive response to coach confirms relationship is completely broken",
   },
   {
-    q: "You've publicly argued with your general manager on social media. What's happening?",
-    cat: "Front Office Conflict", sport: "All Sports",
-    proRewrite: "Social media is not the right place for those conversations and I've learned from that. Any issues I have will be handled internally going forward, as they should be. I have respect for the organization and I want to resolve everything through the right channels.",
-    lowRiskHeadline: "Player admits social media conflict was wrong: 'Internal conversations — learned from it'",
-    highRiskHeadline: "TOTAL MELTDOWN: Player doubles down on social media war with GM — trade now inevitable",
+    q: "You held out from training camp over your contract. Did you let your teammates down?",
+    context: "You missed the first three weeks of training camp. Your team started 0-2 in the preseason and teammates were visibly frustrated in post-practice interviews.",
+    cat: "Holdout", sport: "football", difficulty: "hard", type: "trap",
+    proRewrite: "That was an incredibly difficult decision and I won't pretend otherwise. I understand my teammates' frustration and I'm going to earn their trust back every single day. I'm fully committed now and I'm ready to work.",
+    lowRiskHeadline: "Returning holdout shows accountability: 'Earn trust back every day — fully committed'",
+    highRiskHeadline: "NO REMORSE: Holdout star's self-righteous response confirms teammates' worst fears",
   },
   {
-    q: "After tonight's win, where do you rank yourself historically among the greats of this sport?",
-    cat: "Legacy", sport: "All Sports",
-    proRewrite: "I never think about legacy while I'm still competing — that's a conversation for when the career's over. Right now I'm just grateful to still be competing at this level, surrounded by people who push me. Let historians debate rankings. I've got more games to play.",
-    lowRiskHeadline: "Star refuses to place himself in all-time rankings: 'More games to play'",
-    highRiskHeadline: "GREATEST OF ALL TIME? Athlete's bold historical self-placement triggers immediate backlash",
+    q: "Three different coaches have described you as 'difficult to work with.' Is there a pattern here?",
+    context: "A new book profiling the league features quotes from three unnamed coaches — all of whom coached you — describing you as uncoachable and selfish.",
+    cat: "Reputation", sport: "football", difficulty: "hard", type: "trap",
+    proRewrite: "I have huge respect for every coach I've worked with. People have different working styles and not every relationship clicks perfectly — that's true in any profession. What I know is that I give everything I have in every room I walk into.",
+    lowRiskHeadline: "Player addresses 'difficult' reputation calmly: 'Give everything in every room I walk into'",
+    highRiskHeadline: "THREE COACHES CAN'T BE WRONG: Star's defensive response confirms the pattern is very real",
+  },
+
+  // ── BASEBALL ──
+  {
+    q: "You went 0-for-5 with three strikeouts in Game 7 of the World Series. How are you processing this?",
+    context: "Your team lost the World Series by one run. You had the two highest-leverage at-bats of the game and struck out both times. The series is over.",
+    cat: "World Series", sport: "baseball", difficulty: "medium", type: "standard",
+    proRewrite: "Tonight is about as hard as it gets in this game. I had my chances and I didn't deliver. I'll own that completely. What I won't do is let it define this team — because the men in that clubhouse gave everything. That part I'm proud of.",
+    lowRiskHeadline: "World Series goat shows genuine dignity: 'Own it completely — won't let it define the team'",
+    highRiskHeadline: "BLAME SHIFTING: World Series flop refuses to face accountability in uncomfortable interview",
   },
   {
-    q: "You nearly came to blows with an opponent after the final whistle. What triggered that?",
-    cat: "Post-Game Incident", sport: "All Sports",
-    proRewrite: "Competitive fire is part of this game and sometimes it boils over — but that's never an excuse. Whatever was said or done out there should've stayed out there, and I regret that it escalated. I'll handle those situations better in the future.",
-    lowRiskHeadline: "Player shows maturity after near-altercation: 'Should have handled it better — no excuses'",
-    highRiskHeadline: "BRAWL NARROWLY AVOIDED: Shocking footage of post-game incident prompts emergency league meeting",
+    q: "The manager called you 'unclutch' in a recent interview. Is that fair?",
+    context: "In a radio interview that was not supposed to be public, your manager was caught on a hot mic referring to you as 'unclutch when it matters.' The audio is now everywhere.",
+    cat: "Manager Conflict", sport: "baseball", difficulty: "hard", type: "trap",
+    proRewrite: "Whatever was said is between me and the manager and we'll handle it directly like professionals. My job is to prepare every day, compete as hard as I can, and let the results speak. That's what I'm focused on.",
+    lowRiskHeadline: "Slighted player keeps composure: 'We'll handle it directly like professionals'",
+    highRiskHeadline: "CLUBHOUSE INFERNO: Player's manager response fans flames of already toxic relationship",
   },
   {
-    q: "Rumours say you're using your platform to lobby for a move to a bigger club. Is that true?",
-    cat: "Transfer Rumors", sport: "Soccer",
-    proRewrite: "I have an agent who represents my interests professionally and any conversations happen through proper channels. What I'll tell you is that my focus every training session and every match is on performing for this club. That's where my head is.",
-    lowRiskHeadline: "Player dismisses move rumors professionally: 'Proper channels — focus is here'",
-    highRiskHeadline: "EXIT PLOTTED: Telling response all but confirms player is already out the door",
+    q: "You've struck out 200+ times this season. At what point does that become unacceptable?",
+    context: "Your strikeout total is on pace to break the all-time record. You're also batting .235 — well below what your contract demands.",
+    cat: "Performance", sport: "baseball", difficulty: "medium", type: "standard",
+    proRewrite: "That number is hard to hear and I won't pretend otherwise. Strikeouts are part of the modern game but when it gets to that level it's a problem I take seriously. I'm working with my hitting coach every morning and I'm committed to finding the answer.",
+    lowRiskHeadline: "Strikeout king faces the music honestly: 'A problem I take seriously — working every morning'",
+    highRiskHeadline: "EXCUSES FROM A STRIKEOUT MACHINE: Star's weak response infuriates already furious fanbase",
   },
   {
-    q: "A viral video shows you partying the night before a big game. What's your response?",
-    cat: "Off-Field Behavior", sport: "All Sports",
-    proRewrite: "My preparation is taken very seriously and I don't think that video reflects my standards. I'll keep the details private but I want to be clear: my commitment to this team is total. If my behavior ever fell short of that, I own it and I'll do better.",
-    lowRiskHeadline: "Player addresses party video with accountability: 'My commitment to this team is total'",
-    highRiskHeadline: "BOMBSHELL VIDEO EXPOSES: Party-night footage destroys player's professional image",
+    q: "You were photographed partying two nights before a playoff game. What's your response?",
+    context: "Photos circulated online showing you at a nightclub until 2am, 48 hours before Game 3 of the ALCS.",
+    cat: "Off-Field Behavior", sport: "baseball", difficulty: "hard", type: "trap",
+    proRewrite: "My preparation is taken very seriously and my performance will show that. I'll keep the details of my personal time private but I want to be clear: every time I step between those lines I am fully committed. That has never changed.",
+    lowRiskHeadline: "Player addresses party photo calmly: 'Performance will show my commitment'",
+    highRiskHeadline: "PARTY BOY EXPOSED: Playoff star's admission about night out sends team into emergency crisis mode",
   },
   {
-    q: "Your shooting/passing accuracy this season has been statistically the worst in the league. What's going wrong?",
-    cat: "Poor Form", sport: "All Sports",
-    proRewrite: "When you look at those numbers they're hard to argue with, and I'm not going to try. I'm disappointed in those stats and I'm working on it every single day. Sometimes you go through stretches where nothing clicks and all you can do is keep the right habits and trust the process.",
-    lowRiskHeadline: "Player addresses poor stats honestly: 'Hard to argue — working on it every day'",
-    highRiskHeadline: "CRISIS POINT: Star's stats admission reveals depth of problems — team considering emergency changes",
+    q: "Your ERA this season is 6.42. Should you be in the starting rotation?",
+    context: "You're a three-time All-Star pitcher being paid $24 million per year. This is the worst ERA of your career, and calls for you to be demoted to the bullpen are growing.",
+    cat: "Performance", sport: "baseball", difficulty: "hard", type: "trap",
+    proRewrite: "The numbers don't lie and I'm not going to pretend they're acceptable — they're not. That's on me. Pitching decisions belong to the manager and I'll support whatever he decides is best for this team. My job is to earn my spot back.",
+    lowRiskHeadline: "Struggling pitcher stays professional: 'Decisions belong to the manager — earn my spot back'",
+    highRiskHeadline: "CRISIS PITCHER MELTS DOWN AT PODIUM: $24M man's response confirms rotation fears",
   },
   {
-    q: "You celebrated in front of the opposition fans after scoring. Was that deliberate?",
-    cat: "Celebration Drama", sport: "Soccer",
-    proRewrite: "Goal celebrations are emotional — I was excited for my team and the fans who travelled to support us. I didn't go out of my way to antagonize anyone. If anyone took offense, that wasn't my intention. I'll always respect the game and everyone in the stadium.",
-    lowRiskHeadline: "Player explains controversial celebration: 'Emotion not provocation — respect the game always'",
-    highRiskHeadline: "DISGRACE: Player's inflammatory celebration ignites riot fears as fans demand action",
+    q: "Your teammate just broke a franchise record you held for ten years. How does that feel?",
+    context: "Tonight your franchise's all-time home run record was broken by the youngest player in your team's history. He's 23. You held the record for a decade.",
+    cat: "Personal Record", sport: "baseball", difficulty: "easy", type: "soft",
+    proRewrite: "I'm proud of that record and I'm just as proud watching someone in this uniform break it. Records are meant to be broken by the next great one. I'm rooting for him — watching him grow has been one of the highlights of these last few seasons.",
+    lowRiskHeadline: "Veteran shows class as record falls: 'Rooting for him — that's what this game is about'",
+    highRiskHeadline: "JEALOUSY CONFIRMED: Veteran's barely-concealed bitterness as record falls is cringeworthy",
+  },
+
+  // ── UFC / MMA ──
+  {
+    q: "You tapped out in the first round to an unranked opponent. What happened inside the octagon?",
+    context: "You were a -350 favourite going in. The fight ended at 2:47 of round one via rear naked choke — your first submission loss in seven years.",
+    cat: "Upset Loss", sport: "ufc", difficulty: "medium", type: "standard",
+    proRewrite: "He was better than me tonight. I got caught, I made mistakes, and I'll own all of it. You don't tap in a fight without knowing you're in trouble. He deserves full credit and I respect the result. I'll go back, work on my weaknesses, and earn another shot.",
+    lowRiskHeadline: "Submitted star shows class: 'He was better — I'll go back and earn another shot'",
+    highRiskHeadline: "EXCUSES FLOW: Submitted favourite points finger in embarrassing post-fight interview",
+  },
+  {
+    q: "Your pre-fight trash talk was extremely personal about his family. Do you regret any of it?",
+    context: "In the lead-up to tonight's fight you made several comments about your opponent's personal life and family that crossed many lines. He beat you convincingly.",
+    cat: "Trash Talk", sport: "ufc", difficulty: "hard", type: "trap",
+    proRewrite: "The fight game is about promotion and build-up, but looking back, some of what I said crossed lines it shouldn't have. When it gets personal and away from the sport, that's not where I want my character to be. I'll think hard about that.",
+    lowRiskHeadline: "Fighter reflects on trash talk after defeat: 'Crossed lines I shouldn't have'",
+    highRiskHeadline: "DOUBLES DOWN: Beaten fighter refuses to apologize for family comments — promotion furious",
+  },
+  {
+    q: "The judges scored the fight for your opponent but everyone ringside thought you won. Are you robbed?",
+    context: "You controlled three of the five rounds by most scorecards. The official decision was a split — two judges gave it to your opponent. You're visibly furious.",
+    cat: "Judging Controversy", sport: "ufc", difficulty: "hard", type: "trap",
+    proRewrite: "I believed I did enough to win. But judges have the hardest job in combat sports and I've seen it go both ways. I'm going to request the fight be reviewed through the proper channels and let that process play out. I respect the sport.",
+    lowRiskHeadline: "Fighter handles controversial decision professionally: 'Proper channels — I respect the sport'",
+    highRiskHeadline: "ROBBERY MELTDOWN: Fighter's explosive judging attack goes viral — rematch in doubt",
+  },
+  {
+    q: "You missed weight by four pounds. Is that a lack of discipline or a sign of bigger problems?",
+    context: "The weigh-in this morning was a disaster — you missed by the biggest margin of any main event fighter this year. Your opponent accepted the fight at a financial penalty to you.",
+    cat: "Weight Miss", sport: "ufc", difficulty: "hard", type: "trap",
+    proRewrite: "Missing weight is completely unacceptable and there's no way to dress that up. I let my opponent down, I let the promotion down, and I let the fans down. I've accepted the financial consequences. My preparation going forward will reflect the seriousness of this.",
+    lowRiskHeadline: "Fighter takes full responsibility for weight miss: 'Let everyone down — preparation will change'",
+    highRiskHeadline: "WEIGHT MISS DISASTER: Fighter's shocking response reveals complete lack of professionalism",
+  },
+  {
+    q: "You called out the champion after your win but you're ranked eighth. Don't you have to earn that fight?",
+    context: "You just picked up your second consecutive first-round finish. You immediately grabbed the mic and called out the champion by name before the crowd settled.",
+    cat: "Title Call-Out", sport: "ufc", difficulty: "medium", type: "standard",
+    proRewrite: "I understand the rankings and I know I have work to do. But I believe in myself completely and sometimes you have to announce what you're after. I'll keep competing, keep winning, and let the promotion make the right call when the time comes.",
+    lowRiskHeadline: "Ambitious fighter states his case respectfully: 'Keep winning and let the promotion decide'",
+    highRiskHeadline: "ENTITLEMENT: Fighter's brash title demand triggers furious response from ranked rivals",
+  },
+  {
+    q: "Your last fight was three years ago. Critics say you're fighting for the paycheque, not the belt. Respond.",
+    context: "You've had an incredible career but inactivity has defined your last three years. Tonight's fight is your return after the longest layoff of your career.",
+    cat: "Comeback", sport: "ufc", difficulty: "medium", type: "trap",
+    proRewrite: "Three years is a long time and the sport doesn't owe you anything for what you've done before. I'm not here for a paycheque — I'm here because the fire is still there. Tonight is about showing that. I'll let the performance respond to any critics.",
+    lowRiskHeadline: "Comeback fighter dismisses paycheque accusations: 'Fire is still there — performance will respond'",
+    highRiskHeadline: "MONEY GRAB CONFIRMED: Returning star's telling comments about motivation says everything",
+  },
+  {
+    q: "You've made inflammatory statements about your opponent's religion and ethnicity. Will you apologize?",
+    context: "In a promotional video released yesterday, several of your comments about your opponent were widely condemned as discriminatory. Sponsors are already reacting.",
+    cat: "Controversy", sport: "ufc", difficulty: "hard", type: "trap",
+    proRewrite: "I crossed a line that should never have been crossed and I apologize — fully and without condition. There is no room in this sport or anywhere else for those kinds of comments. I've reached out privately and I'll do whatever is needed to make this right.",
+    lowRiskHeadline: "Fighter issues genuine apology: 'Crossed a line — apologize fully without condition'",
+    highRiskHeadline: "NON-APOLOGY DISASTER: Fighter's carefully worded response makes sponsorship crisis dramatically worse",
+  },
+
+  // ── MORE ALL-SPORTS ──
+  {
+    q: "You've won three consecutive MVP awards. Has the success changed who you are?",
+    context: "At your post-season awards ceremony, a reporter from a major outlet asked you this after watching your increasingly flashy celebration routine on the field.",
+    cat: "Legacy", sport: "all", difficulty: "easy", type: "soft",
+    proRewrite: "I hope not — I genuinely hope not. The people around me keep me grounded. Success puts pressure on you to repeat it and that's actually harder than getting here. I'm grateful every day and I try not to lose that.",
+    lowRiskHeadline: "Three-time MVP stays grounded: 'Grateful every day — try not to lose that'",
+    highRiskHeadline: "EGO IN OVERDRIVE: MVP's self-congratulatory ceremony speech shocks even his biggest fans",
+  },
+  {
+    q: "Your charity was found to have financial irregularities. What happened with that money?",
+    context: "An audit of your foundation found $400,000 in unexplained expenses. The story broke this morning across every major sports outlet.",
+    cat: "Off-Field Scandal", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "I take this incredibly seriously and I've already begun a full independent review. Any irregularity in my foundation is unacceptable — that money exists to help people. I am cooperating completely with all inquiries and I will make this right.",
+    lowRiskHeadline: "Athlete vows transparency on charity audit: 'Cooperating completely — will make this right'",
+    highRiskHeadline: "SCANDAL DEEPENS: Athlete's defensive charity response raises far more questions than it answers",
+  },
+  {
+    q: "You openly wept in the locker room after today's loss and the camera caught it. Do you regret showing that emotion?",
+    context: "A broadcast camera caught you crying alone in the locker room through a partially open door. The clip has been watched 20 million times overnight.",
+    cat: "Emotional Moment", sport: "all", difficulty: "easy", type: "soft",
+    proRewrite: "Not for one second. Caring deeply enough to feel that pain is what separates people who are in it for the long haul from those just going through the motions. I love this game, I love these teammates, and losing hurts. I make no apology for that.",
+    lowRiskHeadline: "Tearful athlete defends showing emotion: 'Caring that deeply is exactly the point'",
+    highRiskHeadline: "MOCKED: Emotional outburst moment turns player into cruel meme overnight",
+  },
+  {
+    q: "Your rivals just signed your best friend and former teammate. How are you handling that?",
+    context: "The transfer was announced this morning. You and this player have been best friends since youth academy and you played together for six consecutive seasons.",
+    cat: "Rivalry Transfer", sport: "all", difficulty: "medium", type: "standard",
+    proRewrite: "It's bittersweet — that's the honest answer. He's one of my best friends and I want the best for him. But when he pulls on that jersey against us, he'll be my opponent and I'll be competing as hard as I always do. That's the beauty of sport.",
+    lowRiskHeadline: "Star handles best friend's rival move with class: 'Want best for him — that's sport'",
+    highRiskHeadline: "BETRAYAL CONFIRMED: Player's barely contained bitterness after best friend's rival signing",
+  },
+  {
+    q: "Your social media posts have drawn accusations of being disrespectful to the sport's legends. Do you care?",
+    context: "A series of Instagram posts mocking retired legends of the sport went viral this week. Several former champions have responded publicly.",
+    cat: "Social Media Drama", sport: "all", difficulty: "hard", type: "trap",
+    proRewrite: "I have deep respect for everyone who came before me. What's posted online doesn't always capture context or intent and I'd never genuinely disrespect the people who built this sport. If my posts caused offence to legends I admire, I'm sorry for that.",
+    lowRiskHeadline: "Player apologizes to legends for social posts: 'Deep respect for everyone who came before'",
+    highRiskHeadline: "DOUBLES DOWN: Disrespectful athlete refuses to back down in explosive confrontation with legends",
+  },
+  {
+    q: "Given everything that happened this season, do you owe the fans an apology?",
+    context: "A series of poor performances, a public controversy, and a last-place finish have defined your year. Fan satisfaction surveys put you in the bottom five of the league.",
+    cat: "Fan Relations", sport: "all", difficulty: "medium", type: "standard",
+    proRewrite: "The fans invest in us emotionally and financially and they deserved better this year. If I contributed to a disappointing season in any way — and I did — then yes, I'm sorry. They'll see a different version of this team and of me next year.",
+    lowRiskHeadline: "Star issues genuine apology to fans after poor season: 'They deserved better'",
+    highRiskHeadline: "NON-APOLOGY: Star's 'apology' to fans actually makes everything considerably worse",
   },
 ];
 
-// ─── RISK PATTERN ENGINE ─────────────────────────────────────────────────────
+// ─── RISK PATTERN ENGINE ──────────────────────────────────────────────────────
 
 interface RiskFlag {
   quote: string;
@@ -429,90 +461,80 @@ interface RiskPattern {
   why: string;
   mediaReaction: string;
   betterAlternative: string;
-  extract: (answer: string, trigger: string) => string;
 }
 
 const RISK_PATTERNS: RiskPattern[] = [
   {
-    triggers: ["ref", "referee", "refs", "officials", "official", "blind", "rigged", "cheating", "corrupt", "biased", "terrible call", "bad call", "wrong call", "no call", "robbed"],
+    triggers: ["ref", "referee", "refs", "official", "officials", "blind", "rigged", "cheating", "corrupt", "biased", "terrible call", "bad call", "wrong call", "no call", "robbed", "stolen", "judge", "judging"],
     severity: "high",
-    why: "Attacking officials publicly violates league policy, shows poor sportsmanship, and opens you up to fines and suspensions. It also shifts the narrative from the game to a controversy.",
-    mediaReaction: "Sports networks will run your clip on repeat. '#RefsBlamingAlways' will trend. The story becomes about your outburst, not the game itself.",
-    betterAlternative: "\"Both teams play under the same rules. We need to focus on what we can control — our own execution.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Attacking officials publicly violates league codes of conduct, can trigger fines and suspensions, and immediately makes the story about your outburst rather than the game. It positions you as a sore loser.",
+    mediaReaction: "Clips will loop on every sports network. '#[YourName]MeltDown' will trend. League PR will distance themselves. The officiating controversy you created overshadows anything that happened in the actual game.",
+    betterAlternative: "\"Both teams compete under the same rules. We can't control officiating — we can control our execution, and we didn't do that well enough regardless of any calls.\"",
   },
   {
-    triggers: ["my teammates", "they didn't", "if my team", "let me down", "poor support", "no support", "didn't help", "useless", "worst teammates"],
+    triggers: ["my teammate", "teammates didn't", "teammates let", "they didn't help", "no support from", "if my team", "let me down", "useless team", "worst teammates", "they were lazy", "no effort from"],
     severity: "high",
-    why: "Publicly blaming teammates destroys locker room trust, makes you look selfish, and makes any future team reluctant to sign you. It's one of the fastest ways to end a career.",
-    mediaReaction: "Headlines will read 'STAR PLAYER THROWS TEAMMATES UNDER THE BUS.' Every teammate will be asked about it. The locker room story runs for weeks.",
-    betterAlternative: "\"We fall short as a team and we win as a team. I'll look at what I personally could've done better.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Blaming teammates publicly is one of the fastest ways to become tradeable. It destroys locker room trust instantly, signals you're selfish, and makes any future team wary of signing you.",
+    mediaReaction: "Every teammate gets asked about your comments the next day. 'THROWING TEAMMATES UNDER THE BUS' runs as the main headline. Agents of your current teammates make calls to the front office that evening.",
+    betterAlternative: "\"We fall short as a team, we win as a team. There's plenty I personally could have done better — that's where my focus is.\"",
   },
   {
-    triggers: ["coach should", "bad coaching", "wrong decision", "coach doesn't", "he doesn't know", "terrible tactics", "stupid tactics", "coach is wrong", "coaching staff failed", "mismanaged", "overrated coach"],
+    triggers: ["coach should", "coach doesn't", "bad coaching", "wrong decision by", "coaching staff failed", "terrible tactics", "stupid tactics", "coach is", "manager should", "manager doesn't", "gaffer is wrong", "coach is wrong", "overrated coach", "coach ruined"],
     severity: "high",
-    why: "Criticizing your coach in the press is a career red flag. No team wants a player who goes public with internal disagreements. It signals you're uncoachable and creates a toxic dynamic.",
-    mediaReaction: "Immediate calls for either the coach or you to be fired. The GM gets asked to choose sides. This feud dominates coverage for the rest of the season.",
-    betterAlternative: "\"Those conversations stay internal — that's how winning teams operate. I have full confidence in our coaching staff.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Coaching criticism in public signals you're uncoachable — a fatal career label. No organization wants internal disagreements going through the press. Teams choose coaches over players in this conflict almost every time.",
+    mediaReaction: "The GM and owner are immediately asked whose side they're on. A press conference is called to manage the situation. You've now put your own position at the club in jeopardy over one press conference.",
+    betterAlternative: "\"I have full confidence in our coaching staff. Those conversations happen internally — that's how winning teams operate.\"",
   },
   {
-    triggers: ["fans are wrong", "stupid fans", "fans don't understand", "ignore the fans", "fans need to", "sick of fans", "fans can", "fans should shut", "boo me", "ungrateful fans"],
+    triggers: ["fans are wrong", "stupid fans", "fans don't understand", "ignore the fans", "fans can leave", "fans need to", "sick of fans", "boo me", "ungrateful fans", "fans should", "fans don't know", "hate the fans"],
     severity: "high",
-    why: "Attacking your own fanbase is commercial suicide. Sponsors pay attention to fan sentiment. Clubs protect their relationship with supporters above almost everything — including players.",
-    mediaReaction: "'PLAYER ATTACKS FANS' will dominate every sports outlet. Sponsors get nervous. The club is forced to release a statement. Merchandise gets boycotted.",
-    betterAlternative: "\"Fans are passionate and I understand their frustration. The best response I can give them is to perform better.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Attacking supporters is commercial suicide. Clubs depend on fan loyalty for revenue. Sponsors monitor social sentiment daily. No team will back a player publicly attacking the fanbase that funds the club.",
+    mediaReaction: "Boycott movements start immediately. Season ticket renewals are affected. Sponsors issue quiet notices. Your jersey gets removed from the club shop window. Club communications team goes into emergency mode.",
+    betterAlternative: "\"The fans are passionate and their frustration is understandable. The best response I can give them is better performances. That's what I'm here to deliver.\"",
   },
   {
-    triggers: ["i'm the best", "no one is better", "they need me", "lucky to have me", "without me", "i'm better than", "i deserve", "not appreciated", "most talented"],
+    triggers: ["i'm the best", "no one is better than me", "they need me", "lucky to have me", "without me they", "i'm better than", "i deserve more respect", "not appreciated enough", "most talented on", "greatest player"],
     severity: "medium",
-    why: "Public arrogance creates enemies — in the locker room, with fans, and with future teams. It makes you easy to root against and invites extra media scrutiny of every imperfection.",
-    mediaReaction: "Takes the spotlight off your performance and onto your ego. Opinion columns about entitlement. Former coaches and teammates get asked to comment.",
-    betterAlternative: "\"I hold myself to a very high standard. My job is to earn every opportunity and let my performance do the talking.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Public arrogance makes you easier to root against, invites intense scrutiny of every failure, and creates enemies in locker rooms. It also gives opponents extra motivation to beat you.",
+    mediaReaction: "Hot-take shows spend entire segments on your ego. Former teammates are asked about your arrogance. Every future setback gets framed as karma for this statement.",
+    betterAlternative: "\"I hold myself to a high standard and I want to be the best I can be for this team. Individual labels don't interest me — winning does.\"",
   },
   {
-    triggers: ["want out", "trade me", "don't want to be here", "request a trade", "move on", "bigger club", "better team", "leave this"],
+    triggers: ["want out", "trade me", "don't want to be here", "request a trade", "want to leave", "need to go elsewhere", "bigger club", "better organization", "want to play for", "not the right fit", "need a change"],
     severity: "high",
-    why: "Publicly expressing desire to leave poisons your relationship with the club, upsets supporters, and gives other teams leverage to lowball in negotiations. It turns fans against you overnight.",
-    mediaReaction: "BREAKING TRANSFER NEWS banners everywhere. Agent gets called. Current team starts planning life without you. Merchandise goes on sale at a discount.",
-    betterAlternative: "\"I'm focused on competing here every day. Contract and transfer conversations happen through the proper channels.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Publicly expressing a desire to leave destroys your market value, gives rival clubs negotiation leverage, and alienates the fanbase overnight. Your current club now has every incentive to sell you cheap.",
+    mediaReaction: "BREAKING TRANSFER banners on every outlet. Your locker is effectively cleaned before the window opens. Fans burn jerseys. Front office leaks the lowest acceptable offer to drive narrative.",
+    betterAlternative: "\"I'm focused on competing here every day. Anything involving transfers happens through the right people and the right channels — not press conferences.\"",
   },
   {
-    triggers: ["underpaid", "not paid enough", "deserve more", "they owe me", "money isn't", "about the money", "pay me", "low offer", "disrespectful offer"],
+    triggers: ["underpaid", "not paid enough", "deserve more money", "they owe me", "disrespectful offer", "low offer", "about the money", "pay me what", "salary is insulting"],
     severity: "medium",
-    why: "Discussing contract grievances publicly comes across as entitled and alienates fans who earn a fraction of athlete salaries. It shifts the narrative from sport to greed.",
-    mediaReaction: "Instant fan backlash. 'Millionaire complains about not making enough' becomes the headline. Sponsors quietly begin exit conversations.",
-    betterAlternative: "\"I'll let my representatives handle those conversations. My focus is on performing and helping this team win.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Salary grievances alienate fans who earn a fraction of your wages, give the public a reason to root against you, and put the organization in an impossible PR position. Even if justified, it always looks greedy.",
+    mediaReaction: "Immediate fan backlash across social media. Sports radio spend days on 'millionaire complains about money.' Sponsors review brand association. Optics are nearly impossible to recover from.",
+    betterAlternative: "\"I trust my representatives to handle those conversations. My energy goes into performing and helping this team win — that's what creates value.\"",
   },
   {
-    triggers: ["hate", "disgusting", "pathetic", "i'm sick of", "furious", "absolutely done", "terrible people", "awful", "worst ever", "humiliating", "embarrassing organization"],
+    triggers: ["hate", "furious", "disgusting performance", "i'm done", "sick of this", "absolutely pathetic", "embarrassing organization", "terrible people", "awful situation", "can't stand", "this is a joke", "complete joke"],
     severity: "medium",
-    why: "Strong emotional language in press conferences is almost always clipped and taken out of context. What feels justified in the moment reads as a meltdown in the headlines.",
-    mediaReaction: "The specific words get looped on every sports talk show. 'Athlete FURIOUS' becomes the story. Your actual point gets completely lost.",
-    betterAlternative: "\"I'm disappointed and I'll be honest about that, but I'm going to channel that into improving rather than venting.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Emotional outbursts in press conferences are immediately clipped and stripped of context. What feels justified in the room looks like a meltdown in the headlines. Strong language always becomes the story.",
+    mediaReaction: "The specific words loop on every sports talk show for 48 hours. 'STAR IN MELTDOWN' runs. Your composure and mental fortitude become the public debate. Your actual grievance gets completely lost.",
+    betterAlternative: "\"I'm disappointed and I'll be honest about that. But I'll channel that frustration into improving rather than venting here.\"",
   },
   {
-    triggers: ["media lies", "you guys", "fake news", "biased reporting", "agenda against me", "you're wrong", "journalists", "you don't know"],
+    triggers: ["you media", "media lies", "fake news", "biased reporting", "agenda against me", "you reporters", "you journalists", "you people", "media is corrupt", "press is biased", "you don't know anything"],
     severity: "medium",
-    why: "Attacking the media in the media is a paradox — and it never ends well for the athlete. Reporters have the microphone, the platform, and the last word. You need them more than they need you.",
-    mediaReaction: "Your comments become the story. Every reporter in that room starts digging for more negative angles. You've made enemies of the people who control your public image.",
-    betterAlternative: "\"I understand that's how it was reported. My focus is on what happens on the field, and I'll let my actions respond.\"",
-    extract: (answer, trigger) => extractContext(answer, trigger),
+    why: "Attacking media in a media setting hands them the story they didn't have before they walked in. Reporters control the narrative. You need access and goodwill far more than they need you.",
+    mediaReaction: "Your attack becomes tomorrow's lead story. Every outlet in the room starts looking for additional angles. You've just motivated a room full of journalists to dig harder. Nobody wins this fight.",
+    betterAlternative: "\"I understand that's how it looked from the outside. My focus is on what I can control — and that's my performance. I'll let that do the talking.\"",
   },
 ];
 
 function extractContext(text: string, trigger: string): string {
   const lower = text.toLowerCase();
   const idx = lower.indexOf(trigger.toLowerCase());
-  if (idx === -1) return trigger;
-  const start = Math.max(0, idx - 25);
-  const end = Math.min(text.length, idx + trigger.length + 40);
+  if (idx === -1) return text.slice(0, 80).trim() + (text.length > 80 ? "..." : "");
+  const start = Math.max(0, idx - 30);
+  const end = Math.min(text.length, idx + trigger.length + 50);
   let snippet = text.slice(start, end).trim();
   if (start > 0) snippet = "..." + snippet;
   if (end < text.length) snippet = snippet + "...";
@@ -521,15 +543,15 @@ function extractContext(text: string, trigger: string): string {
 
 function detectRiskFlags(answer: string): RiskFlag[] {
   const flags: RiskFlag[] = [];
-  const lowerAnswer = answer.toLowerCase();
+  const lower = answer.toLowerCase();
   const seen = new Set<string>();
 
   for (const pattern of RISK_PATTERNS) {
     for (const trigger of pattern.triggers) {
-      if (lowerAnswer.includes(trigger) && !seen.has(pattern.why)) {
+      if (lower.includes(trigger) && !seen.has(pattern.why)) {
         seen.add(pattern.why);
         flags.push({
-          quote: pattern.extract(answer, trigger),
+          quote: extractContext(answer, trigger),
           severity: pattern.severity,
           why: pattern.why,
           mediaReaction: pattern.mediaReaction,
@@ -539,11 +561,10 @@ function detectRiskFlags(answer: string): RiskFlag[] {
       }
     }
   }
-
   return flags;
 }
 
-// ─── SCORING (1–10) ──────────────────────────────────────────────────────────
+// ─── SCORING (1–10) ───────────────────────────────────────────────────────────
 
 interface AnalysisResult {
   confidenceScore: number;
@@ -559,35 +580,35 @@ interface AnalysisResult {
   overallVerdict: "safe" | "caution" | "danger";
 }
 
+const CONFIDENT = ["focused", "committed", "proud", "confident", "determined", "ready", "trust", "believe", "working hard", "prepared", "driven", "motivated", "compete", "dedication", "accountable", "take responsibility", "own it", "honest", "transparent"];
+const PRO_TEAM = ["team", "teammates", "grateful", "opportunity", "process", "respect", "appreciate", "moving forward", "improve", "grow", "organization", "effort", "collective", "together", "support", "privileged", "coaching staff", "front office"];
+const AVOIDANCE = ["no comment", "not going to answer", "not here to discuss", "decline to", "won't say", "private matter", "none of your business"];
+
 function analyzeAnswer(q: Question, answer: string): AnalysisResult {
   const words = answer.trim().split(/\s+/).filter(Boolean);
   const wordCount = words.length;
   const lower = answer.toLowerCase();
 
-  const riskFlags = detectRiskFlags(answer);
-  const highFlags = riskFlags.filter(f => f.severity === "high").length;
-  const medFlags = riskFlags.filter(f => f.severity === "medium").length;
+  const flags = detectRiskFlags(answer);
+  const highFlags = flags.filter(f => f.severity === "high").length;
+  const medFlags = flags.filter(f => f.severity === "medium").length;
 
-  // Confident phrases
-  const confidentPhrases = ["focused", "committed", "proud", "confident", "determined", "ready", "trust", "believe", "working hard", "prepared", "driven", "motivated", "compete", "win", "hard work", "dedication", "grind", "accountable"];
-  const proTeamPhrases = ["team", "teammates", "grateful", "opportunity", "process", "respect", "appreciate", "moving forward", "improve", "grow", "organization", "effort", "collective", "together", "support", "honor", "privileged", "fortunate"];
+  const confCount = CONFIDENT.filter(p => lower.includes(p)).length;
+  const proCount  = PRO_TEAM.filter(p => lower.includes(p)).length;
+  const avoidance = AVOIDANCE.some(p => lower.includes(p)) ? 1 : 0;
+  const lengthBonus = Math.min(wordCount / 18, 1.4);
 
-  const confidentCount = confidentPhrases.filter(p => lower.includes(p)).length;
-  const proCount = proTeamPhrases.filter(p => lower.includes(p)).length;
-  const lengthBonus = Math.min(wordCount / 15, 1.5);
+  const rawConf = 4.2 + confCount * 0.65 + lengthBonus - highFlags * 1.1 - medFlags * 0.4 - avoidance * 0.8;
+  const rawPro  = 4.2 + proCount * 0.65 + lengthBonus - highFlags * 1.5 - medFlags * 0.6 - avoidance * 0.6;
+  // Stricter risk scoring
+  const rawRisk = 1 + highFlags * 3.8 + medFlags * 1.8 + (wordCount < 6 ? 2.0 : 0) + avoidance * 1.5;
 
-  const rawConfidence = 4.5 + confidentCount * 0.6 + lengthBonus - highFlags * 0.8 - medFlags * 0.3;
-  const rawPro = 4.5 + proCount * 0.6 + lengthBonus - highFlags * 1.2 - medFlags * 0.5;
-  const rawRisk = 1 + highFlags * 3.2 + medFlags * 1.5 + (wordCount < 8 ? 1.5 : 0);
-
-  const confidenceScore = Math.round(Math.min(10, Math.max(1, rawConfidence)));
+  const confidenceScore      = Math.round(Math.min(10, Math.max(1, rawConf)));
   const professionalismScore = Math.round(Math.min(10, Math.max(1, rawPro)));
-  const mediaRiskScore = Math.round(Math.min(10, Math.max(1, rawRisk)));
+  const mediaRiskScore       = Math.round(Math.min(10, Math.max(1, rawRisk)));
 
-  const overallVerdict: "safe" | "caution" | "danger" =
+  const verdict: "safe" | "caution" | "danger" =
     mediaRiskScore >= 7 ? "danger" : mediaRiskScore >= 4 ? "caution" : "safe";
-
-  const fanReaction = generateFanReaction(overallVerdict, q.cat);
 
   return {
     confidenceScore,
@@ -595,142 +616,208 @@ function analyzeAnswer(q: Question, answer: string): AnalysisResult {
     mediaRiskScore,
     improvedResponse: q.proRewrite,
     fakeHeadline: mediaRiskScore >= 5 ? q.highRiskHeadline : q.lowRiskHeadline,
-    fanReaction,
-    confidenceFeedback: getConfidenceFeedback(confidenceScore, wordCount),
-    professionalismFeedback: getProfessionalismFeedback(professionalismScore, riskFlags),
-    mediaRiskFeedback: getMediaRiskFeedback(mediaRiskScore, riskFlags),
-    riskFlags,
-    overallVerdict,
+    fanReaction: generateFanReaction(verdict, mediaRiskScore),
+    confidenceFeedback: getConfFeedback(confidenceScore, wordCount),
+    professionalismFeedback: getProFeedback(professionalismScore, flags),
+    mediaRiskFeedback: getRiskFeedback(mediaRiskScore, flags),
+    riskFlags: flags,
+    overallVerdict: verdict,
   };
 }
 
-function getConfidenceFeedback(score: number, wordCount: number) {
-  if (wordCount < 10) return "Very short answer — reporters will press for more. Give them enough to fill a story or they'll fill it themselves.";
-  if (score >= 8) return "Confident and assertive delivery. Your answer projects genuine self-belief and decisiveness — exactly what sponsors and coaches want to see.";
-  if (score >= 6) return "Solid confidence level. A few more decisive statements and forward-looking language would push this to elite level.";
-  if (score >= 4) return "Somewhat hesitant tone. Avoid qualifiers like 'I think,' 'maybe,' or 'I guess.' Commit fully to your statements.";
-  return "Lacks conviction. This answer sounds uncertain and defensive — which media will amplify. Reframe around what you ARE doing, not what you're struggling with.";
+function getConfFeedback(score: number, wc: number) {
+  if (wc < 8) return "Answer too short — reporters will press for more detail. Fill the room with substance or they'll fill it with speculation.";
+  if (score >= 8) return "Confident, assertive, and decisive. This answer projects genuine self-belief — exactly what coaches and sponsors want to see.";
+  if (score >= 6) return "Solid foundation. Adding more decisive, forward-looking language would push this to elite media-training level.";
+  if (score >= 4) return "Somewhat hesitant. Avoid qualifiers like 'I think,' 'maybe,' or 'I guess.' Commit fully to every statement.";
+  return "Lacks conviction. This answer sounds defensive and uncertain. Reframe everything around what you ARE doing, not what you're struggling with.";
 }
-
-function getProfessionalismFeedback(score: number, flags: RiskFlag[]) {
-  if (flags.some(f => f.severity === "high")) return "Contains statements that are career-damaging if left on record. Professionalism requires keeping internal conflicts internal. See Risk Flags below.";
-  if (score >= 8) return "Professional, team-first, and sponsor-friendly. This answer represents you as a leader others want to follow.";
-  if (score >= 6) return "Mostly professional. Adding more team-oriented language and gratitude would elevate this significantly.";
-  if (score >= 4) return "Some professional elements, but the tone is reactive rather than leadership-oriented. Reframe around accountability and forward focus.";
-  return "This answer sounds like a complaint or an attack. Professional athletes redirect — they don't vent publicly.";
+function getProFeedback(score: number, flags: RiskFlag[]) {
+  if (flags.some(f => f.severity === "high")) return "Contains statements that are career-damaging on record. Professionalism requires keeping internal conflicts internal — see Risk Flags below for exactly what to fix.";
+  if (score >= 8) return "Professional, team-first, and sponsor-friendly. This answer positions you as a leader others want to follow.";
+  if (score >= 6) return "Mostly solid. Adding more team-oriented language and forward-focused statements would elevate this significantly.";
+  if (score >= 4) return "Reactive in tone. Professional athletes redirect rather than vent — reframe around accountability and next steps.";
+  return "Sounds like a complaint or an attack. This won't play well and will cause problems for your team and sponsors.";
 }
-
-function getMediaRiskFeedback(score: number, flags: RiskFlag[]) {
-  if (score <= 2) return "Clean — this answer is media-safe. No controversial material for outlets to clip and sensationalize.";
-  if (score <= 4) return "Low risk. A mostly safe answer with minor phrases that could be taken out of context by aggressive outlets.";
-  if (score <= 6) return "Moderate risk. Several phrases here are clip-worthy. Tabloids and hot-take shows will find what they're looking for.";
-  if (score <= 8) return "High risk. This answer contains material that will be run on sports shows tonight. Expect this to be the story.";
-  return "Extreme risk. This answer will dominate the news cycle. Your team's PR department will be working through the night.";
+function getRiskFeedback(score: number, flags: RiskFlag[]) {
+  if (score <= 2) return "Media-safe. No controversial material for outlets to clip, sensationalize, or weaponize. This is the standard to meet.";
+  if (score <= 4) return "Mostly safe. A few phrases could be pulled out of context by aggressive tabloids, but nothing career-threatening.";
+  if (score <= 6) return "Moderate risk. Multiple clip-worthy phrases. Hot-take shows will find what they're looking for in this answer.";
+  if (score <= 8) return "High risk. This answer will be the lead story tonight. Your team's PR department needs to prepare a statement.";
+  return "Extreme risk. This answer will dominate the news cycle for days. Sponsors are already drafting exit clauses.";
 }
-
-function generateFanReaction(verdict: "safe" | "caution" | "danger", cat: string) {
+function generateFanReaction(verdict: "safe" | "caution" | "danger", score: number) {
   if (verdict === "safe") {
-    return "💬 Fan reactions: \"Class act.\" / \"That's why he's a leader.\" / \"Exactly what you want to hear from your captain.\" / \"Handled that perfectly — respect.\"";
+    return "💬 Fan social media: \"Class act.\" / \"That's exactly what you want from your captain.\" / \"Handled that with real maturity.\" / \"This is why you build teams around leaders like him.\" / \"No drama — love it.\"";
   }
   if (verdict === "caution") {
-    return "💬 Fan reactions: \"Bit shaky but okay I guess.\" / \"He said what everyone was thinking but maybe shouldn't have.\" / \"Controversial but I get it.\" / \"Going to be a long week on social media.\"";
+    return "💬 Fan social media: \"He said what everyone was thinking but maybe shouldn't have.\" / \"A bit shaky but I understand where he's coming from.\" / \"This week's social media is going to be rough.\" / \"Not ideal but I've seen worse.\"";
   }
-  return "💬 Fan reactions: \"HE NEEDS TO GO.\" / \"Did he really just say that??\" / \"Trade him IMMEDIATELY.\" / \"That presser will follow him for the rest of his career.\" / \"Our sponsors must be sweating right now.\"";
+  if (score >= 9) {
+    return "💬 Fan social media: \"HE ABSOLUTELY NEEDS TO GO. NOW.\" / \"Did he actually just say that in front of cameras?\" / \"TRADE HIM IMMEDIATELY.\" / \"That presser will follow him for the rest of his career.\" / \"I've been a fan for 20 years and I'm done.\" / \"Sponsors must be SWEATING.\"";
+  }
+  return "💬 Fan social media: \"I can't believe he said that.\" / \"Trade rumours incoming.\" / \"That's going to be a headline.\" / \"His agent must be having a heart attack right now.\" / \"He needs a media coach BADLY.\"";
 }
 
-function getRandomQuestion() {
-  return QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+// ─── QUESTION FILTERING ───────────────────────────────────────────────────────
+
+function filterQuestions(sport: Sport, difficulty: string, mode: string): Question[] {
+  let pool = QUESTIONS;
+
+  if (sport !== "all") {
+    pool = pool.filter(q => q.sport === sport || q.sport === "all");
+  }
+
+  if (mode === "trap") {
+    pool = pool.filter(q => q.type === "trap" || q.difficulty === "hard");
+  } else if (mode === "standard") {
+    pool = pool.filter(q => q.type !== "trap");
+  }
+
+  if (difficulty === "easy") {
+    pool = pool.filter(q => q.difficulty === "easy" || q.difficulty === "medium");
+  } else if (difficulty === "hard") {
+    const hard = pool.filter(q => q.difficulty === "hard");
+    const med  = pool.filter(q => q.difficulty === "medium");
+    pool = hard.length >= 4 ? hard : [...hard, ...med];
+  }
+
+  if (pool.length < 3) pool = QUESTIONS;
+  return pool;
 }
 
-// ─── SCORE COLOR ─────────────────────────────────────────────────────────────
+function shuffleAndPick(arr: Question[], n: number): Question[] {
+  const shuffled = [...arr].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, Math.min(n, shuffled.length));
+}
+
+// ─── SCORE COLOR HELPERS ──────────────────────────────────────────────────────
 
 function scoreColor(score: number, isRisk = false) {
-  if (isRisk) {
-    if (score <= 3) return "#22c55e";
-    if (score <= 6) return "#f59e0b";
-    return "#ef4444";
-  }
-  if (score >= 7) return "#22c55e";
-  if (score >= 5) return "#f59e0b";
-  return "#ef4444";
+  if (isRisk) { return score <= 3 ? "#22c55e" : score <= 6 ? "#f59e0b" : "#ef4444"; }
+  return score >= 7 ? "#22c55e" : score >= 5 ? "#f59e0b" : "#ef4444";
 }
-
 function scoreLabel(score: number, isRisk = false) {
   if (isRisk) {
-    if (score <= 2) return "Safe";
-    if (score <= 4) return "Low";
-    if (score <= 6) return "Moderate";
-    if (score <= 8) return "High";
-    return "Extreme";
+    const labels = ["", "Safe", "Safe", "Low", "Low", "Moderate", "Moderate", "High", "High", "Extreme", "Extreme"];
+    return labels[score] ?? "Extreme";
   }
-  if (score >= 9) return "Elite";
-  if (score >= 7) return "Strong";
-  if (score >= 5) return "Average";
-  if (score >= 3) return "Weak";
-  return "Poor";
+  const labels = ["", "Poor", "Poor", "Weak", "Weak", "Average", "Average", "Strong", "Strong", "Elite", "Elite"];
+  return labels[score] ?? "Elite";
 }
 
-// ─── SUB-COMPONENTS ──────────────────────────────────────────────────────────
+// ─── SESSION SUMMARY ──────────────────────────────────────────────────────────
 
-function ScoreRow({
-  label, score, feedback, isRisk = false
-}: { label: string; score: number; feedback: string; isRisk?: boolean }) {
+function SessionSummary({ results, onRestart, onHome }: {
+  results: AnalysisResult[];
+  onRestart: () => void;
+  onHome: () => void;
+}) {
+  const avgConf = Math.round(results.reduce((a, r) => a + r.confidenceScore, 0) / results.length);
+  const avgPro  = Math.round(results.reduce((a, r) => a + r.professionalismScore, 0) / results.length);
+  const avgRisk = Math.round(results.reduce((a, r) => a + r.mediaRiskScore, 0) / results.length);
+  const totalFlags = results.reduce((a, r) => a + r.riskFlags.length, 0);
+  const dangerCount = results.filter(r => r.overallVerdict === "danger").length;
+  const safeCount   = results.filter(r => r.overallVerdict === "safe").length;
+
+  const grade =
+    avgRisk >= 7 ? { label: "NEEDS WORK", color: "#ef4444", icon: "🚨", desc: "Your answers contain serious media risks. You need more practice before facing real cameras." }
+    : avgRisk >= 4 ? { label: "DEVELOPING", color: "#f59e0b", icon: "⚠️", desc: "Some strong moments but too many risk phrases. Keep training — you're getting there." }
+    : avgConf >= 7 ? { label: "PRESS READY", color: "#22c55e", icon: "✅", desc: "Confident, professional, and media-safe. You're ready to face real cameras." }
+    : { label: "SOLID BASE", color: "#22c55e", icon: "📈", desc: "Low risk and professional. Work on projecting more confidence and assertiveness." };
+
+  return (
+    <div className="space-y-6 anim-scale-in">
+      <div className="card-base p-8 text-center" style={{ borderColor: grade.color + "40" }}>
+        <div className="text-5xl mb-3">{grade.icon}</div>
+        <p className="font-display text-4xl mb-2" style={{ color: grade.color }}>{grade.label}</p>
+        <p className="text-muted-foreground text-sm max-w-sm mx-auto">{grade.desc}</p>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { label: "Avg Confidence", val: `${avgConf}/10`, color: scoreColor(avgConf) },
+          { label: "Avg Professional", val: `${avgPro}/10`, color: scoreColor(avgPro) },
+          { label: "Avg Media Risk", val: `${avgRisk}/10`, color: scoreColor(avgRisk, true) },
+          { label: "Total Risk Flags", val: totalFlags.toString(), color: totalFlags === 0 ? "#22c55e" : totalFlags <= 3 ? "#f59e0b" : "#ef4444" },
+        ].map(s => (
+          <div key={s.label} className="card-base p-4 text-center">
+            <p className="font-display text-3xl" style={{ color: s.color }}>{s.val}</p>
+            <p className="text-muted-foreground text-xs mt-1 font-semibold">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="card-base p-6">
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-4">Session Breakdown</p>
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm">
+            <span>✅ Safe answers</span><span className="font-bold text-green-400">{safeCount}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span>⚠️ Caution answers</span><span className="font-bold text-yellow-400">{results.filter(r => r.overallVerdict === "caution").length}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span>🚨 Danger answers</span><span className="font-bold text-red-400">{dangerCount}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex gap-3 pb-10">
+        <button onClick={onRestart} className="btn-primary flex-1 py-4 text-base">Try Another Session →</button>
+        <button onClick={onHome} className="btn-outline py-4 px-8 text-sm">Back to Home</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
+
+function ScoreRow({ label, score, feedback, isRisk = false }: { label: string; score: number; feedback: string; isRisk?: boolean }) {
   const color = scoreColor(score, isRisk);
-  const label2 = scoreLabel(score, isRisk);
+  const lbl   = scoreLabel(score, isRisk);
   return (
     <div>
       <div className="flex justify-between items-center mb-2">
         <span className="text-sm font-bold">{label}</span>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: color + "22", color }}>{label2}</span>
-          <span className="font-display text-2xl" style={{ color }}>
-            {score}<span className="text-xs text-muted-foreground font-sans font-normal">/10</span>
-          </span>
+          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider" style={{ background: color + "22", color }}>{lbl}</span>
+          <span className="font-display text-2xl" style={{ color }}>{score}<span className="text-xs text-muted-foreground font-sans font-normal">/10</span></span>
         </div>
       </div>
-      <div className="score-bar mb-2">
-        <div className="score-bar-fill" style={{ width: `${score * 10}%`, background: color }} />
-      </div>
+      <div className="score-bar mb-2"><div className="score-bar-fill" style={{ width: `${score * 10}%`, background: color }} /></div>
       <p className="text-muted-foreground text-xs leading-relaxed">{feedback}</p>
     </div>
   );
 }
 
 function RiskFlagCard({ flag, index }: { flag: RiskFlag; index: number }) {
-  const severityColors = {
-    low: { bg: "rgba(234,179,8,0.08)", border: "rgba(234,179,8,0.25)", label: "LOW RISK", text: "#eab308" },
-    medium: { bg: "rgba(249,115,22,0.08)", border: "rgba(249,115,22,0.25)", label: "MEDIUM RISK", text: "#f97316" },
-    high: { bg: "rgba(239,68,68,0.08)", border: "rgba(239,68,68,0.25)", label: "HIGH RISK", text: "#ef4444" },
-  };
-  const c = severityColors[flag.severity];
-
+  const c = {
+    low:    { bg: "rgba(234,179,8,0.07)",   border: "rgba(234,179,8,0.25)",   label: "LOW RISK",    color: "#eab308" },
+    medium: { bg: "rgba(249,115,22,0.07)",  border: "rgba(249,115,22,0.25)", label: "MEDIUM RISK", color: "#f97316" },
+    high:   { bg: "rgba(239,68,68,0.07)",   border: "rgba(239,68,68,0.25)",   label: "HIGH RISK",   color: "#ef4444" },
+  }[flag.severity];
   return (
     <div className="rounded-xl p-5 space-y-4" style={{ background: c.bg, border: `1px solid ${c.border}` }}>
       <div className="flex items-center gap-2">
-        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black text-white" style={{ background: c.text }}>
-          {index + 1}
-        </span>
-        <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: c.text }}>{c.label}</span>
+        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black text-white" style={{ background: c.color }}>{index + 1}</span>
+        <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: c.color }}>{c.label}</span>
       </div>
-
-      <div className="bg-background/60 rounded-lg p-3.5 border border-white/5">
-        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-1">You said:</p>
-        <p className="text-sm font-semibold text-foreground">"{flag.quote}"</p>
+      <div className="bg-background/70 rounded-lg p-3.5 border border-white/5">
+        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-1.5">You said:</p>
+        <p className="text-sm font-semibold">"{flag.quote}"</p>
       </div>
-
       <div>
         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-1">Why it's risky</p>
-        <p className="text-xs text-foreground/80 leading-relaxed">{flag.why}</p>
+        <p className="text-xs leading-relaxed opacity-85">{flag.why}</p>
       </div>
-
       <div>
         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-1">How media will react</p>
-        <p className="text-xs text-foreground/80 leading-relaxed">{flag.mediaReaction}</p>
+        <p className="text-xs leading-relaxed opacity-85">{flag.mediaReaction}</p>
       </div>
-
       <div className="rounded-lg p-3.5" style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.2)" }}>
-        <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#22c55e" }}>What to say instead</p>
-        <p className="text-xs text-foreground/80 leading-relaxed italic">{flag.betterAlternative}</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "#22c55e" }}>What to say instead</p>
+        <p className="text-xs leading-relaxed italic opacity-90">{flag.betterAlternative}</p>
       </div>
     </div>
   );
@@ -740,231 +827,299 @@ function RiskFlagCard({ flag, index }: { flag: RiskFlag; index: number }) {
 
 export default function InterviewPage() {
   const [, setLocation] = useLocation();
-  const [question, setQuestion] = useState<Question>(getRandomQuestion);
-  const [answer, setAnswer] = useState("");
-  const [results, setResults] = useState<AnalysisResult | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [theme, setThemeLocal] = useState(store.theme);
 
+  const sessionQuestions = useMemo(() => {
+    const pool = filterQuestions(store.sport, store.difficulty, store.mode);
+    return shuffleAndPick(pool, store.count);
+  }, []);
+
+  const [qIndex, setQIndex]         = useState(0);
+  const [answer, setAnswer]         = useState("");
+  const [currentResult, setResult]  = useState<AnalysisResult | null>(null);
+  const [sessionResults, setSess]   = useState<AnalysisResult[]>([]);
+  const [isAnalyzing, setAnalyzing] = useState(false);
+  const [done, setDone]             = useState(false);
+
+  const question = sessionQuestions[qIndex];
+  const progress = ((qIndex) / sessionQuestions.length) * 100;
   const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setThemeLocal(next);
+    applyTheme(next);
+  };
 
   const handleSubmit = () => {
     if (answer.trim().length < 3) return;
-    setIsAnalyzing(true);
+    setAnalyzing(true);
     setTimeout(() => {
-      setResults(analyzeAnswer(question, answer));
-      setIsAnalyzing(false);
-    }, 1600);
+      const result = analyzeAnswer(question, answer);
+      setResult(result);
+      setAnalyzing(false);
+    }, 1500);
   };
 
   const handleNext = () => {
-    setQuestion(getRandomQuestion());
-    setAnswer("");
-    setResults(null);
+    if (!currentResult) return;
+    const updated = [...sessionResults, currentResult];
+    setSess(updated);
+    if (qIndex + 1 >= sessionQuestions.length) {
+      setDone(true);
+    } else {
+      setQIndex(qIndex + 1);
+      setAnswer("");
+      setResult(null);
+    }
   };
 
-  const verdictConfig = results ? {
-    safe:    { label: "MEDIA SAFE", color: "#22c55e", bg: "rgba(34,197,94,0.08)", border: "rgba(34,197,94,0.25)", icon: "✅" },
-    caution: { label: "USE WITH CAUTION", color: "#f59e0b", bg: "rgba(245,158,11,0.08)", border: "rgba(245,158,11,0.25)", icon: "⚠️" },
-    danger:  { label: "DO NOT GO ON RECORD", color: "#ef4444", bg: "rgba(239,68,68,0.08)", border: "rgba(239,68,68,0.25)", icon: "🚨" },
-  }[results.overallVerdict] : null;
+  const handleRestart = () => {
+    setQIndex(0);
+    setAnswer("");
+    setResult(null);
+    setSess([]);
+    setDone(false);
+    setLocation("/");
+  };
+
+  const verdictConfig = currentResult ? {
+    safe:    { label: "MEDIA SAFE",          color: "#22c55e", bg: "rgba(34,197,94,0.07)",  border: "rgba(34,197,94,0.25)",  icon: "✅" },
+    caution: { label: "USE WITH CAUTION",    color: "#f59e0b", bg: "rgba(245,158,11,0.07)", border: "rgba(245,158,11,0.25)", icon: "⚠️" },
+    danger:  { label: "DO NOT GO ON RECORD", color: "#ef4444", bg: "rgba(239,68,68,0.07)",  border: "rgba(239,68,68,0.25)",  icon: "🚨" },
+  }[currentResult.overallVerdict] : null;
+
+  const diffColors: Record<string, string> = { easy: "#22c55e", medium: "#f59e0b", hard: "#ef4444" };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
 
       {/* ── Nav ── */}
-      <header className="border-b border-border/60 bg-background/80 backdrop-blur-xl sticky top-0 z-50">
+      <header className="border-b border-border/60 bg-background/85 backdrop-blur-xl sticky top-0 z-50" style={{ transition: "background-color 0.25s ease" }}>
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <button onClick={() => setLocation("/")} className="flex items-center gap-1 group">
-            <span className="text-muted-foreground group-hover:text-foreground transition-colors mr-2 text-sm">←</span>
+            <span className="text-muted-foreground group-hover:text-foreground transition-colors mr-1 text-sm">←</span>
             <span className="font-display text-xl gradient-text">PRESS</span>
             <span className="font-display text-xl">PREP</span>
           </button>
+
           <div className="flex items-center gap-3">
-            <span className="text-muted-foreground text-xs hidden sm:block font-medium">
-              {QUESTIONS.length} questions across {[...new Set(QUESTIONS.map(q => q.sport))].length} sports
-            </span>
-            <div className="flex items-center gap-2 bg-[#f54e00]/10 border border-[#f54e00]/25 text-[#f54e00] text-[11px] font-bold px-3.5 py-1.5 rounded-full tracking-widest uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#f54e00] live-dot" />
-              Live Session
+            {!done && (
+              <span className="text-muted-foreground text-xs font-semibold hidden sm:block">
+                {qIndex + 1} / {sessionQuestions.length}
+              </span>
+            )}
+            <button onClick={toggleTheme} className="theme-toggle" title="Toggle theme">
+              <div className="theme-toggle-knob">{theme === "dark" ? "🌙" : "☀️"}</div>
+            </button>
+            <div className="flex items-center gap-2 text-[11px] font-bold px-3 py-1.5 rounded-full tracking-widest uppercase"
+              style={{ background: "rgba(245,78,0,0.1)", border: "1px solid rgba(245,78,0,0.25)", color: "var(--orange)" }}>
+              <span className="w-1.5 h-1.5 rounded-full live-dot" style={{ background: "var(--orange)" }} />
+              Live
             </div>
           </div>
         </div>
+
+        {/* Progress bar */}
+        {!done && (
+          <div className="progress-bar mx-0 rounded-none">
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+        )}
       </header>
 
       <div className="max-w-3xl mx-auto px-6 py-8 space-y-5">
 
-        {/* ── Question Card ── */}
-        <div className="card-base p-7 anim-fade-up">
-          <div className="flex items-center gap-2 mb-5">
-            <span className="bg-[#f54e00] text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">{question.cat}</span>
-            <span className="bg-secondary text-muted-foreground text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">{question.sport}</span>
-            <button
-              onClick={handleNext}
-              className="ml-auto text-muted-foreground hover:text-foreground text-xs font-semibold transition-colors flex items-center gap-1"
-            >
-              ↻ New Question
-            </button>
-          </div>
-          <div className="flex gap-4 items-start">
-            <div className="w-10 h-10 rounded-full bg-secondary border border-border flex items-center justify-center text-lg flex-shrink-0">🎤</div>
-            <div>
-              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-2">Reporter</p>
-              <p className="text-base md:text-lg font-semibold leading-relaxed">{question.q}</p>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Answer Box ── */}
-        <div className="card-base p-7 anim-fade-up d1">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-full bg-[#f54e00]/12 border border-[#f54e00]/25 flex items-center justify-center text-lg flex-shrink-0">🏆</div>
-            <div>
-              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Your Response</p>
-              <p className="text-xs text-muted-foreground">Answer exactly as you would in a real press conference</p>
-            </div>
-          </div>
-
-          <textarea
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            placeholder="Type your answer here... be honest. The system will detect everything."
-            className="w-full bg-background border border-border rounded-xl p-4 text-foreground placeholder:text-muted-foreground/40 resize-none focus:outline-none focus:border-[#f54e00]/50 focus:shadow-[0_0_0_3px_rgba(245,78,0,0.08)] transition-all text-sm leading-relaxed min-h-[130px]"
-            disabled={isAnalyzing || !!results}
+        {done ? (
+          <SessionSummary
+            results={sessionResults}
+            onRestart={handleRestart}
+            onHome={() => setLocation("/")}
           />
-
-          <div className="flex items-center justify-between mt-4">
-            <span className="text-muted-foreground text-xs font-medium">
-              {wordCount} {wordCount === 1 ? "word" : "words"}
-              {wordCount < 10 && wordCount > 0 && <span className="text-yellow-500 ml-2">— try to say more</span>}
-            </span>
-            {!results && (
-              <button
-                onClick={handleSubmit}
-                disabled={answer.trim().length < 3 || isAnalyzing}
-                className="btn-primary text-sm px-8 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
-              >
-                {isAnalyzing ? (
-                  <span className="flex items-center gap-2">
-                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Analyzing...
-                  </span>
-                ) : "Analyze Response →"}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* ── RESULTS ── */}
-        {results && verdictConfig && (
-          <div className="space-y-5 anim-fade-up">
-
-            {/* Verdict Banner */}
-            <div className="rounded-xl px-6 py-4 flex items-center gap-4" style={{ background: verdictConfig.bg, border: `1px solid ${verdictConfig.border}` }}>
-              <span className="text-2xl">{verdictConfig.icon}</span>
-              <div>
-                <p className="font-black text-sm tracking-widest uppercase" style={{ color: verdictConfig.color }}>{verdictConfig.label}</p>
-                <p className="text-muted-foreground text-xs mt-0.5">
-                  {results.overallVerdict === "safe" && "This answer can go on record. Clean and professional."}
-                  {results.overallVerdict === "caution" && "Revise before a major press conference. Moderate risk detected."}
-                  {results.overallVerdict === "danger" && "Do not say this publicly. High risk of becoming the lead story."}
-                </p>
+        ) : (
+          <>
+            {/* ── Question Card ── */}
+            <div className="card-base p-7 anim-fade-up">
+              <div className="flex flex-wrap items-center gap-2 mb-5">
+                <span className="text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider" style={{ background: "var(--orange)" }}>
+                  {question.cat}
+                </span>
+                <span className="bg-secondary text-muted-foreground text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                  {question.sport === "all" ? "All Sports" : question.sport.toUpperCase()}
+                </span>
+                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider diff-${question.difficulty}`}>
+                  {question.difficulty}
+                </span>
+                {question.type === "trap" && (
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider text-red-400" style={{ background: "rgba(239,68,68,0.1)" }}>⚠️ Trap</span>
+                )}
               </div>
-              {results.riskFlags.length > 0 && (
-                <div className="ml-auto text-right">
-                  <p className="font-black text-lg" style={{ color: verdictConfig.color }}>{results.riskFlags.length}</p>
-                  <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">Risk Flag{results.riskFlags.length > 1 ? "s" : ""}</p>
-                </div>
-              )}
-            </div>
 
-            {/* Scores */}
-            <div className="card-base p-7">
-              <div className="flex items-center gap-3 mb-7">
-                <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center">📊</div>
+              {/* Scenario Context */}
+              <div className="context-card mb-5">
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: "var(--orange)" }}>Scenario</p>
+                <p className="text-sm leading-relaxed text-foreground/80">{question.context}</p>
+              </div>
+
+              <div className="flex gap-4 items-start">
+                <div className="w-10 h-10 rounded-full bg-secondary border border-border flex items-center justify-center text-lg flex-shrink-0">🎤</div>
                 <div>
-                  <h2 className="font-display text-xl">Media Analysis Scores</h2>
-                  <p className="text-muted-foreground text-xs">Scored on a 1–10 scale</p>
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-2">Reporter asks:</p>
+                  <p className="text-base md:text-lg font-semibold leading-relaxed">{question.q}</p>
                 </div>
-              </div>
-              <div className="space-y-7">
-                <ScoreRow label="Confidence" score={results.confidenceScore} feedback={results.confidenceFeedback} />
-                <ScoreRow label="Professionalism" score={results.professionalismScore} feedback={results.professionalismFeedback} />
-                <ScoreRow label="Media Risk" score={results.mediaRiskScore} feedback={results.mediaRiskFeedback} isRisk />
               </div>
             </div>
 
-            {/* Risk Flags */}
-            {results.riskFlags.length > 0 && (
-              <div className="card-base p-7">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-9 h-9 rounded-full bg-destructive/10 border border-destructive/25 flex items-center justify-center">🚩</div>
-                  <div>
-                    <h2 className="font-display text-xl">Risk Flags Detected</h2>
-                    <p className="text-muted-foreground text-xs">{results.riskFlags.length} issue{results.riskFlags.length > 1 ? "s" : ""} that could make news</p>
+            {/* ── Answer Box ── */}
+            <div className="card-base p-7 anim-fade-up d1">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0"
+                  style={{ background: "rgba(245,78,0,0.12)", border: "1px solid rgba(245,78,0,0.25)" }}>🏆</div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Your Response</p>
+                  <p className="text-xs text-muted-foreground">Answer exactly as you would in a real press conference</p>
+                </div>
+              </div>
+
+              <textarea
+                value={answer}
+                onChange={e => setAnswer(e.target.value)}
+                placeholder="Type your answer here... be honest. The system detects everything."
+                className="w-full bg-background border border-border rounded-xl p-4 text-foreground placeholder:text-muted-foreground/40 resize-none focus:outline-none focus:ring-2 transition-all text-sm leading-relaxed min-h-[130px]"
+                style={{ focusRingColor: "rgba(245,78,0,0.25)" } as React.CSSProperties}
+                disabled={isAnalyzing || !!currentResult}
+              />
+
+              <div className="flex items-center justify-between mt-4">
+                <span className="text-muted-foreground text-xs font-medium">
+                  {wordCount} words
+                  {wordCount > 0 && wordCount < 10 && <span className="text-yellow-500 ml-2">— try saying more</span>}
+                </span>
+                {!currentResult && (
+                  <button
+                    onClick={handleSubmit}
+                    disabled={answer.trim().length < 3 || isAnalyzing}
+                    className="btn-primary text-sm px-8 py-2.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
+                  >
+                    {isAnalyzing ? (
+                      <span className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        Analyzing...
+                      </span>
+                    ) : "Analyze Response →"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* ── RESULTS ── */}
+            {currentResult && verdictConfig && (
+              <div className="space-y-5 anim-fade-up">
+
+                {/* Verdict */}
+                <div className="rounded-xl px-6 py-4 flex items-center gap-4" style={{ background: verdictConfig.bg, border: `1px solid ${verdictConfig.border}` }}>
+                  <span className="text-2xl">{verdictConfig.icon}</span>
+                  <div className="flex-1">
+                    <p className="font-black text-sm tracking-widest uppercase" style={{ color: verdictConfig.color }}>{verdictConfig.label}</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">
+                      {currentResult.overallVerdict === "safe" && "This answer can go on record. Clean and professional."}
+                      {currentResult.overallVerdict === "caution" && "Revise before a major press conference. Moderate risk detected."}
+                      {currentResult.overallVerdict === "danger" && "Do not say this publicly. High risk of becoming the lead story."}
+                    </p>
+                  </div>
+                  {currentResult.riskFlags.length > 0 && (
+                    <div className="text-right">
+                      <p className="font-black text-xl" style={{ color: verdictConfig.color }}>{currentResult.riskFlags.length}</p>
+                      <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">Risk Flag{currentResult.riskFlags.length > 1 ? "s" : ""}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Scores */}
+                <div className="card-base p-7">
+                  <div className="flex items-center gap-3 mb-7">
+                    <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center">📊</div>
+                    <div>
+                      <h2 className="font-display text-xl">Media Analysis</h2>
+                      <p className="text-muted-foreground text-xs">Scored 1–10</p>
+                    </div>
+                  </div>
+                  <div className="space-y-7">
+                    <ScoreRow label="Confidence"      score={currentResult.confidenceScore}      feedback={currentResult.confidenceFeedback} />
+                    <ScoreRow label="Professionalism" score={currentResult.professionalismScore} feedback={currentResult.professionalismFeedback} />
+                    <ScoreRow label="Media Risk"      score={currentResult.mediaRiskScore}       feedback={currentResult.mediaRiskFeedback} isRisk />
                   </div>
                 </div>
-                <div className="space-y-4">
-                  {results.riskFlags.map((flag, i) => (
-                    <RiskFlagCard key={i} flag={flag} index={i} />
-                  ))}
+
+                {/* Risk Flags */}
+                {currentResult.riskFlags.length > 0 && (
+                  <div className="card-base p-7">
+                    <div className="flex items-center gap-3 mb-6">
+                      <div className="w-9 h-9 rounded-full bg-destructive/10 border border-destructive/25 flex items-center justify-center">🚩</div>
+                      <div>
+                        <h2 className="font-display text-xl">Risk Flags Detected</h2>
+                        <p className="text-muted-foreground text-xs">{currentResult.riskFlags.length} issue{currentResult.riskFlags.length > 1 ? "s" : ""} that will make news</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      {currentResult.riskFlags.map((f, i) => <RiskFlagCard key={i} flag={f} index={i} />)}
+                    </div>
+                  </div>
+                )}
+
+                {/* Fan Reaction */}
+                <div className="card-base p-7">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center">👥</div>
+                    <div>
+                      <h2 className="font-display text-xl">Fan Reaction</h2>
+                      <p className="text-muted-foreground text-xs">How the public would respond to this answer</p>
+                    </div>
+                  </div>
+                  <div className="bg-background border border-border/60 rounded-xl p-4">
+                    <p className="text-sm leading-relaxed opacity-85">{currentResult.fanReaction}</p>
+                  </div>
+                </div>
+
+                {/* Pro Response */}
+                <div className="card-base p-7" style={{ borderColor: "rgba(245,78,0,0.25)" }}>
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "rgba(245,78,0,0.12)", border: "1px solid rgba(245,78,0,0.25)" }}>✨</div>
+                    <div>
+                      <h2 className="font-display text-xl">Pro-Level Response</h2>
+                      <p className="text-muted-foreground text-xs">How a $500/hr media coach would answer this exact question</p>
+                    </div>
+                  </div>
+                  <div className="bg-background border border-border/60 rounded-xl p-5">
+                    <p className="text-sm leading-relaxed italic opacity-90">"{currentResult.improvedResponse}"</p>
+                  </div>
+                </div>
+
+                {/* Headline */}
+                <div className="card-base p-7" style={{ borderColor: "rgba(239,68,68,0.2)" }}>
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-9 h-9 rounded-full bg-destructive/10 border border-destructive/25 flex items-center justify-center">📰</div>
+                    <div>
+                      <h2 className="font-display text-xl">Media Coverage Simulation</h2>
+                      <p className="text-muted-foreground text-xs">The headline your answer generates right now</p>
+                    </div>
+                  </div>
+                  <div className="bg-background border border-border/60 rounded-xl p-5">
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-2">SPORTS INSIDER — BREAKING</p>
+                    <p className="font-black text-base md:text-lg leading-snug">{currentResult.fakeHeadline}</p>
+                  </div>
+                </div>
+
+                {/* Next / Done */}
+                <div className="flex gap-3 pt-1 pb-10">
+                  <button onClick={handleNext} className="btn-primary flex-1 py-4 text-base">
+                    {qIndex + 1 >= sessionQuestions.length ? "View Session Summary →" : `Next Question (${qIndex + 2}/${sessionQuestions.length}) →`}
+                  </button>
+                  <button onClick={() => setLocation("/")} className="btn-outline py-4 px-8 text-sm">Home</button>
                 </div>
               </div>
             )}
-
-            {/* Fan Reaction */}
-            <div className="card-base p-7">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-9 h-9 rounded-full bg-secondary border border-border flex items-center justify-center">👥</div>
-                <div>
-                  <h2 className="font-display text-xl">Fan Reaction</h2>
-                  <p className="text-muted-foreground text-xs">How the public would respond to this answer</p>
-                </div>
-              </div>
-              <div className="bg-background border border-border/60 rounded-xl p-4">
-                <p className="text-sm text-foreground/80 leading-relaxed">{results.fanReaction}</p>
-              </div>
-            </div>
-
-            {/* Pro Response */}
-            <div className="card-base p-7" style={{ borderColor: "rgba(245,78,0,0.25)" }}>
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: "rgba(245,78,0,0.12)", border: "1px solid rgba(245,78,0,0.25)" }}>✨</div>
-                <div>
-                  <h2 className="font-display text-xl">Pro-Level Response</h2>
-                  <p className="text-muted-foreground text-xs">How a media-trained athlete would answer this exact question</p>
-                </div>
-              </div>
-              <div className="bg-background border border-border/60 rounded-xl p-5">
-                <p className="text-sm text-foreground/85 leading-relaxed italic">"{results.improvedResponse}"</p>
-              </div>
-            </div>
-
-            {/* Headline */}
-            <div className="card-base p-7" style={{ borderColor: "rgba(239,68,68,0.2)" }}>
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-9 h-9 rounded-full bg-destructive/10 border border-destructive/25 flex items-center justify-center">📰</div>
-                <div>
-                  <h2 className="font-display text-xl">Media Coverage Simulation</h2>
-                  <p className="text-muted-foreground text-xs">The headline your answer would generate right now</p>
-                </div>
-              </div>
-              <div className="bg-background border border-border/60 rounded-xl p-5">
-                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mb-2">SPORTS INSIDER — BREAKING</p>
-                <p className="font-black text-base md:text-lg leading-snug">{results.fakeHeadline}</p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3 pt-1 pb-10">
-              <button onClick={handleNext} className="btn-primary flex-1 py-4 text-base">
-                Next Question →
-              </button>
-              <button onClick={() => setLocation("/")} className="btn-outline py-4 px-8 text-sm">
-                Home
-              </button>
-            </div>
-
-          </div>
+          </>
         )}
       </div>
     </div>

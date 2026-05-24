@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { Switch, Route } from "wouter";
+import { initTheme } from "./store";
 import HomePage from "./pages/HomePage";
 import InterviewPage from "./pages/InterviewPage";
 
-function App() {
+export default function App() {
+  useEffect(() => { initTheme(); }, []);
   return (
     <Switch>
       <Route path="/" component={HomePage} />
@@ -15,5 +18,3 @@ function App() {
     </Switch>
   );
 }
-
-export default App;
