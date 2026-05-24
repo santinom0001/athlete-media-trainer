@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for PressPrep - athlete media training platform
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: interview
+    description: Interview analysis operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /interview/question:
+    get:
+      operationId: getInterviewQuestion
+      tags: [interview]
+      summary: Get a random sports interview question
+      description: Returns a random sports media interview question
+      responses:
+        "200":
+          description: A sports interview question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewQuestion"
+  /interview/analyze:
+    post:
+      operationId: analyzeAnswer
+      tags: [interview]
+      summary: Analyze an athlete interview answer
+      description: Analyzes the athlete's answer and returns scores, improved response, and a fake headline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerInput"
+      responses:
+        "200":
+          description: Analysis of the interview answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerAnalysis"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +73,64 @@ components:
           type: string
       required:
         - status
-
+    InterviewQuestion:
+      type: object
+      properties:
+        question:
+          type: string
+        category:
+          type: string
+      required:
+        - question
+        - category
+    AnswerInput:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+      required:
+        - question
+        - answer
+    AnswerAnalysis:
+      type: object
+      properties:
+        confidenceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        professionalismScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        mediaRiskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        improvedResponse:
+          type: string
+        fakeHeadline:
+          type: string
+        confidenceFeedback:
+          type: string
+        professionalismFeedback:
+          type: string
+        mediaRiskFeedback:
+          type: string
+      required:
+        - confidenceScore
+        - professionalismScore
+        - mediaRiskScore
+        - improvedResponse
+        - fakeHeadline
+        - confidenceFeedback
+        - professionalismFeedback
+        - mediaRiskFeedback
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
