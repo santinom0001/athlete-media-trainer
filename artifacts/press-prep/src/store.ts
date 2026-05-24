@@ -1,6 +1,7 @@
 export type Sport = "all" | "soccer" | "basketball" | "football" | "baseball" | "ufc";
 export type Difficulty = "easy" | "medium" | "hard";
 export type Mode = "standard" | "trap" | "random";
+export type TimerSetting = "off" | "30" | "45" | "60";
 
 export interface Settings {
   sport: Sport;
@@ -8,6 +9,7 @@ export interface Settings {
   count: number;
   mode: Mode;
   theme: "dark" | "light";
+  timer: TimerSetting;
 }
 
 export const store: Settings = {
@@ -16,6 +18,7 @@ export const store: Settings = {
   count: 5,
   mode: "random",
   theme: "dark",
+  timer: "off",
 };
 
 export function applyTheme(theme: "dark" | "light") {
@@ -31,4 +34,17 @@ export function applyTheme(theme: "dark" | "light") {
 export function initTheme() {
   const saved = localStorage.getItem("pp-theme") as "dark" | "light" | null;
   applyTheme(saved ?? "dark");
+}
+
+export function saveSettings(s: Partial<Settings>) {
+  Object.assign(store, s);
+  if (s.theme) applyTheme(s.theme);
+  try { localStorage.setItem("pp-settings", JSON.stringify(store)); } catch {}
+}
+
+export function loadSettings() {
+  try {
+    const raw = localStorage.getItem("pp-settings");
+    if (raw) Object.assign(store, JSON.parse(raw));
+  } catch {}
 }
